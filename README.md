@@ -20,6 +20,20 @@ is nothing to moderate. Badges are unique within a group, and leaderboards show 
 badges. Players who lose connection (phone sleeps) rejoin automatically with the same
 badge and points.
 
+## Games
+
+The host's picker shows a preview picture of each game, never a name. Every game puts
+each player's badge colors and pattern on their character, pieces or cards.
+
+- **Solo** (each player on their own device, same seed for everyone): falling blocks,
+  maze chase, lane runner, sliding merge, memory, missile defense.
+- **Solo / multi:** frog crossing. Everyone shares the same road and river and races
+  to their own pockets; frogs pass through each other.
+- **Multiplayer arenas** (run on the server): snake, blob, light trails, territory,
+  sumo, and a vector space battle whose space grows with the number of players.
+- **Teams:** capture the flag, a lane battle (MOBA style; teams are split evenly at
+  random each round), and co-op tower defense.
+
 ## Running a game (host screen)
 
 | Key | Button | What it does |
