@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+        <meta name="theme-color" content="#05050f" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <title>Arcade</title>
+        <link rel="stylesheet" href="./style.css" />
+        <script>
+            // Runs before the game code, so it also catches errors that stop the game from loading.
+            (function () {
+                function report(msg) {
+                    try {
+                        fetch("/log", { method: "POST", body: msg, keepalive: true });
+                    } catch (e) {}
+                }
+                function show(msg) {
+                    var box = document.getElementById("bootError");
+                    if (!box) {
+                        box = document.createElement("pre");
+                        box.id = "bootError";
+                        box.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;margin:0;padding:8px;background:#b00020;color:#fff;font:12px monospace;white-space:pre-wrap;max-height:40%;overflow:auto";
+                        (document.body || document.documentElement).appendChild(box);
+                    }
+                    box.textContent += msg + "\n";
+                }
+                window.addEventListener("error", function (e) {
+                    var msg = "ERROR " + (e.message || e) + " @ " + (e.filename || "") + ":" + (e.lineno || "") + ":" + (e.colno || "");
+                    show(msg);
+                    report(msg);
+                });
+                window.addEventListener("unhandledrejection", function (e) {
+                    var msg = "REJECTION " + (e.reason && (e.reason.stack || e.reason.message) || e.reason);
+                    show(msg);
+                    report(msg);
+                });
+                report("page loaded · " + innerWidth + "x" + innerHeight + " dpr " + devicePixelRatio + " · " + navigator.userAgent);
+                setTimeout(function () {
+                    if (!window.__arcadeStarted) {
+                        var msg = "The game code did not start (browser too old, or the script failed to download).";
+                        show(msg);
+                        report(msg);
+                    }
+                }, 5000);
+            })();
+        </script>
+    </head>
+    <body class="play">
+        <section id="codeScreen" class="screen ui center" hidden>
+            <a class="home" href="/">← Home</a>
+            <h1 class="logo">ARCADE</h1>
+            <form id="codeForm" class="stack">
+                <label for="code">Group code</label>
+                <input id="code" class="codeInput" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="ABCD" required />
+                <button type="submit" class="big">NEXT</button>
+            </form>
+            <p class="msg" id="codeMsg"></p>
+        </section>
+
+        <section id="avatarScreen" class="screen ui center" hidden>
+            <a class="home" href="/">← Home</a>
+            <h2 class="groupLabel">Group <b id="groupCode"></b></h2>
+            <canvas id="avPreview" width="160" height="160"></canvas>
+            <div class="stack">
+                <label>Color</label>
+                <div class="swatches" id="bgPick"></div>
+                <label>Pattern</label>
+                <div class="swatches patterns" id="patPick"></div>
+                <label id="fgLabel">Pattern color</label>
+                <div class="swatches" id="fgPick"></div>
+                <div class="row2">
+                    <button type="button" id="shuffle" class="big alt">🎲</button>
+                    <button type="button" id="joinBtn" class="big">JOIN</button>
+                </div>
+            </div>
+            <p class="msg" id="avMsg"></p>
+        </section>
+
+        <section id="endScreen" class="screen ui center" hidden>
+            <h1 class="logo">ARCADE</h1>
+            <p class="msg big" id="endMsg"></p>
+            <a class="big button" href="/">Home</a>
+        </section>
+
+        <section id="game" class="screen" hidden>
+            <div id="stage">
+                <div id="square">
+                    <canvas id="cv"></canvas>
+                    <div id="banner"></div>
+                    <div id="overlay"></div>
+                </div>
+                <div id="bar">
+                    <div class="row">
+                        <span id="who"></span>
+                        <span class="spacer"></span>
+                        <button id="leaveBtn" class="ui icon" title="Leave group">⌂</button>
+                        <button id="soundBtn" class="ui icon" title="Sound">🔊</button>
+                        <button id="fsBtn" class="ui icon" title="Fullscreen">⛶</button>
+                    </div>
+                    <div class="row stats">
+                        <div><small>SCORE</small><b id="score">0</b></div>
+                        <div><small>TIME</small><b id="timer">–</b></div>
+                        <div><small>RANK</small><b id="rank">–</b></div>
+                    </div>
+                    <div id="status"></div>
+                    <div id="help"></div>
+                    <ol id="mini"></ol>
+                </div>
+            </div>
+        </section>
+        <script type="module" src="./play.ts"></script>
+    </body>
+</html>

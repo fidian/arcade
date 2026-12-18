@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Arcade Host</title>
+        <link rel="stylesheet" href="./style.css" />
+    </head>
+    <body class="host">
+        <div id="host">
+            <aside id="side">
+                <div id="qrBox">
+                    <div class="qr" id="qrSmall"></div>
+                    <div class="url" id="urlSmall"></div>
+                    <div class="code" id="codeSmall"></div>
+                </div>
+                <ol id="board"></ol>
+            </aside>
+            <main id="main">
+                <div id="toolbar">
+                    <button id="bLobby" title="L">Lobby <kbd>L</kbd></button>
+                    <button id="bGames" title="G">Games <kbd>G</kbd></button>
+                    <button id="bDemo" title="P">Practice <kbd>P</kbd></button>
+                    <button id="bStart" class="primary" title="S">Start round <kbd>S</kbd></button>
+                    <button id="bEnd" title="E">End round <kbd>E</kbd></button>
+                    <button id="bReset">Reset scores</button>
+                    <button id="bLock"></button>
+                    <button id="bNew">New group</button>
+                    <select id="addr" title="Address shown to players"></select>
+                    <span class="phase" id="phaseLabel"></span>
+                    <kbd>H hides toolbar</kbd>
+                </div>
+                <div id="stageWrap">
+                <div id="content">
+                    <div id="lobby">
+                        <div class="bigqr" id="qrBig"></div>
+                        <div>
+                            <h1 class="logo">ARCADE</h1>
+                            <div>Scan the code, or go to</div>
+                            <div class="bigurl" id="urlBig"></div>
+                            <div>and enter the group code</div>
+                            <div class="bigcode" id="codeBig"></div>
+                            <div class="count" id="joinCount"></div>
+                            <div class="msg" id="hostMsg"></div>
+                        </div>
+                    </div>
+                    <div id="picker">
+                        <h2>CHOOSE A GAME</h2>
+                        <div id="pickGrid"></div>
+                    </div>
+                    <div id="tiles"></div>
+                </div>
+                <div id="bigOverlay"></div>
+                </div>
+            </main>
+        </div>
+        <script type="module" src="./host.ts"></script>
+    </body>
+</html>
