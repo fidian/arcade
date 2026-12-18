@@ -52,7 +52,7 @@ export const TICK_MS = 50;
 const MAX_HOSTS = 2;
 
 /** Close codes the client understands (see client/net.ts). */
-export const CLOSE = { kicked: 4001, full: 4002, protocol: 4003, noRoom: 4004, replaced: 4005, locked: 4006, slowDown: 4007 } as const;
+export const CLOSE = { kicked: 4001, full: 4002, protocol: 4003, noRoom: 4004, replaced: 4005, locked: 4006, slowDown: 4007, busy: 4008 } as const;
 
 /** Run `fn`, logging instead of throwing: in Bun an uncaught throw in a socket handler or timer stops the whole server. */
 export function safe(where: string, fn: () => void) {
@@ -108,7 +108,16 @@ export class Room {
         readonly creatorIp: string,
         private publisher: Publisher,
         private onAddress?: (host: string) => void,
+        /** Can the server take one more connected player? (Server-wide limit, see lobby.ts.) */
+        private hasSpace: () => boolean = () => true,
     ) {}
+
+    /** Players with a live connection right now. */
+    get connectedPlayers(): number {
+        let n = 0;
+        for (const p of this.players.values()) if (p.connected) n++;
+        return n;
+    }
 
     /** Room-scoped publish. */
     private pub = {
@@ -244,6 +253,14 @@ export class Room {
             console.log(`[${this.code}] refused a player: group full (${MAX_PLAYERS})`);
             try {
                 ws.close(CLOSE.full, "full");
+            } catch {}
+            return;
+        }
+        // Returning players keep their seat; only brand-new players wait when the whole server is busy.
+        if (!p && !this.hasSpace()) {
+            console.log(`[${this.code}] refused a player: the arcade is at capacity`);
+            try {
+                ws.close(CLOSE.busy, "busy");
             } catch {}
             return;
         }

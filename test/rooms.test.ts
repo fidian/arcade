@@ -27,9 +27,10 @@ function fakeWs(ip: string, host: boolean, want = "", local = false) {
 
 let lobby: Lobby;
 const published: { topic: string; msg: any }[] = [];
-function makeLobby() {
+function makeLobby(maxPlayers?: number) {
     published.length = 0;
     lobby = new Lobby({
+        maxPlayers,
         publish: (topic, msg) => published.push({ topic, msg: JSON.parse(msg) }),
         baseUrl: () => "https://arcade.test/",
         addresses: () => [],
@@ -215,4 +216,31 @@ test("new players per address are rate limited", async () => {
     }
     expect(joined).toBeGreaterThanOrEqual(59);
     expect(refused).toBeGreaterThan(0);
+});
+
+test("the whole arcade has a player limit; returning players keep their seat", async () => {
+    makeLobby(3);
+    const h1 = await host("1.1.1.1");
+    const h2 = await host("3.3.3.3");
+    const hello = (p: ReturnType<typeof join>, bg: number) => p.room.message(p.ws as any, { t: "hello", av: { bg, fg: 0, pat: 0 } });
+    const a = join(h1.code, "2.2.2.1");
+    hello(a, 1);
+    const b = join(h1.code, "2.2.2.2");
+    hello(b, 2);
+    const c = join(h2.code, "2.2.2.3");
+    hello(c, 3);
+    expect(lobby.connectedPlayers()).toBe(3);
+    // A fourth player, in either group, is turned away.
+    const d = join(h2.code, "2.2.2.4");
+    hello(d, 4);
+    expect(d.ws.closed).toBe(4008);
+    // A player whose phone slept comes back even though the server is full.
+    const token = a.ws.sent.find((m) => m.t === "welcome").token;
+    a.room.close(a.ws as any);
+    const e = join(h2.code, "2.2.2.5");
+    hello(e, 5);
+    expect(e.ws.sent.some((m) => m.t === "welcome")).toBe(true);
+    const back = join(h1.code, "2.2.2.1");
+    back.room.message(back.ws as any, { t: "hello", token, av: { bg: 1, fg: 0, pat: 0 } });
+    expect(back.ws.sent.some((m) => m.t === "welcome")).toBe(true);
 });

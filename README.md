@@ -83,6 +83,13 @@ connected" when they complain the network has no internet.
 - At most 20 groups at once and 60 players per group. One address may run 2 groups.
   Empty groups close after 15 minutes, all groups after 12 hours. When the server is
   full, a group that has been empty for a minute is closed to make room.
+- At most 400 connected players across all groups (`MAX_TOTAL_PLAYERS` in
+  `server/lobby.ts`). On a Raspberry Pi 4 with every group in an arena game, 400 players
+  kept everyone at the full 20 updates a second; 600 slowed every group by a quarter.
+  Past the limit, new players are asked to try again later; players who were already in
+  a group can always reconnect. Solo games cost the server almost nothing.
+- Arena games send each player roughly 5–50 KB/s (snake is the heaviest), so a busy
+  night needs a fast upload connection as well as CPU.
 - Groups are isolated: messages only go to their own group, and players never learn
   about other groups.
 - Every message from a browser is checked against the protocol (`server/validate.ts`).

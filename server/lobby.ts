@@ -8,6 +8,12 @@ type WS = ServerWebSocket<SocketData>;
 
 /** Most groups the server will run at once. */
 export const MAX_ROOMS = 20;
+/**
+ * Most connected players across all groups. Measured on a Raspberry Pi 4 with every group
+ * running an arena game: 400 players kept the game thread at about 85% and every player at
+ * the full 20 updates a second; 600 saturated it and slowed every group by a quarter.
+ */
+export const MAX_TOTAL_PLAYERS = 400;
 /** Most live groups one visitor address may create. */
 export const MAX_ROOMS_PER_IP = 2;
 /** A group with nobody connected is closed after this long. */
@@ -27,6 +33,8 @@ export interface LobbyOptions {
     addresses(): string[];
     /** A local host picked a different LAN address. */
     onAddress?(host: string): void;
+    /** Override MAX_TOTAL_PLAYERS (tests). */
+    maxPlayers?: number;
 }
 
 function randomCode(): string {
@@ -95,7 +103,7 @@ export class Lobby {
             if (!ws.data.local) this.createLimit.allow(ip); // spent only when a group is really made
             let c = randomCode();
             while (this.rooms.has(c)) c = randomCode();
-            room = new Room(c, crypto.randomUUID(), ip, { publish: this.opts.publish }, this.opts.onAddress);
+            room = new Room(c, crypto.randomUUID(), ip, { publish: this.opts.publish }, this.opts.onAddress, () => this.hasSpace());
             this.recent.delete(c);
             this.rooms.set(c, room);
             await this.updateJoin(room);
@@ -128,6 +136,18 @@ export class Lobby {
         this.rooms.delete(r.code);
         this.recent.set(r.code, Date.now());
         console.log(`[${r.code}] ${why} (${this.rooms.size} running)`);
+    }
+
+    /** Players connected across every group. */
+    connectedPlayers(): number {
+        let n = 0;
+        for (const r of this.rooms.values()) n += r.connectedPlayers;
+        return n;
+    }
+
+    /** Is there room on the server for one more connected player? */
+    hasSpace(): boolean {
+        return this.connectedPlayers() < (this.opts.maxPlayers ?? MAX_TOTAL_PLAYERS);
     }
 
     /** Tell a host screen why it can't have a group, then hang up (it holds no group). */

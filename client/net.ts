@@ -36,7 +36,7 @@ export class Net {
         this.statusHandlers.push(h);
     }
 
-    /** Called when the server ends the connection for good (close codes 4001–4007, see connect()). */
+    /** Called when the server ends the connection for good (close codes 4001–4008, see connect()). */
     onEnd(h: (code: number) => void) {
         this.endHandlers.push(h);
     }
@@ -96,13 +96,14 @@ export class Net {
             this.statusHandlers.forEach((h) => h(false));
             if (this.pingTimer) clearInterval(this.pingTimer);
             // 4001 kicked, 4002 full, 4003 protocol error, 4004 no such group,
-            // 4005 replaced by a newer connection, 4006 group locked, 4007 too many new players.
+            // 4005 replaced by a newer connection, 4006 group locked, 4007 too many new players,
+            // 4008 the whole arcade is at capacity (ends; the player tries again later by hand).
             if (e.code === 4007) {
                 // Too many new players from this network at once: try again shortly.
                 setTimeout(() => this.connect(), 2500 + Math.random() * 2000);
                 return;
             }
-            if (e.code >= 4001 && e.code <= 4006) {
+            if ((e.code >= 4001 && e.code <= 4006) || e.code === 4008) {
                 this.ended = e.code;
                 this.endHandlers.forEach((h) => h(e.code));
                 return;

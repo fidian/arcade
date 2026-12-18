@@ -189,6 +189,7 @@ net.onEnd((c) => {
             4005: "You opened this group in another tab or window.",
             4006: "The host has closed this group to new players.",
             4007: "Too many new players from your network. Wait a minute and try again.",
+            4008: "The arcade is at capacity right now. Wait a few minutes, then reload to try again.",
         };
         $("endMsg").textContent =
             why[c] ?? "Your connection was dropped because this device sent something the server didn't expect. Reload the page to try again.";
