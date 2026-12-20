@@ -79,7 +79,7 @@ export interface MemoryView {
     o: boolean;
 }
 
-function setupLevel(s: MemoryState) {
+export function setupLevel(s: MemoryState) {
     const [cols, rows] = LEVELS[Math.min(s.level - 1, LEVELS.length - 1)]!;
     s.cols = cols;
     s.rows = rows;

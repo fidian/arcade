@@ -171,7 +171,7 @@ test("at most two host screens per group; older ones are closed", async () => {
     expect(h.ws.closed).toBe(4005);
 });
 
-test("tampered solo views drop the player; real ones reach the host", async () => {
+test("broken solo views are ignored, never relayed; real ones reach the host", async () => {
     makeLobby();
     const h = await host();
     const p = join(h.code);
@@ -182,7 +182,12 @@ test("tampered solo views drop the player; real ones reach the host", async () =
     published.length = 0;
     expect(p.room.message(p.ws as any, { t: "solo", score: 0, over: false, v: good })).toBe(true);
     expect(published.some((x) => x.msg.t === "tile")).toBe(true);
-    expect(p.room.message(p.ws as any, { t: "solo", score: 0, over: false, v: { ...good, s: "RUDE WORDS" } })).toBe(false);
+    published.length = 0;
+    await Bun.sleep(80); // past the per-player relay limit
+    // A view no game would make is not shown to the host, but the player stays connected.
+    expect(p.room.message(p.ws as any, { t: "solo", score: 0, over: false, v: { ...good, s: "RUDE WORDS" } })).toBe(true);
+    expect(published.some((x) => x.msg.t === "tile")).toBe(false);
+    expect(p.ws.closed).toBeFalsy();
 });
 
 test("course views reach the host only with this round's seed", async () => {
@@ -202,8 +207,13 @@ test("course views reach the host only with this round's seed", async () => {
     expect(published.some((x) => x.msg.t === "tile")).toBe(true);
     published.length = 0;
     await Bun.sleep(80); // past the per-player relay limit
+    // Practice restarts use the round seed plus up to 999: still shown.
+    expect(room.message(p.ws as any, { t: "solo", score: 0, over: false, v: { ...good, sd: (seed + 999) >>> 0 } })).toBe(true);
+    expect(published.some((x) => x.msg.t === "tile")).toBe(true);
+    published.length = 0;
+    await Bun.sleep(80);
     // A made-up seed is a valid view (not tampering), but it isn't relayed.
-    expect(room.message(p.ws as any, { t: "solo", score: 0, over: false, v: { ...good, sd: (seed + 1) >>> 0 } })).toBe(true);
+    expect(room.message(p.ws as any, { t: "solo", score: 0, over: false, v: { ...good, sd: (seed + 5000) >>> 0 } })).toBe(true);
     expect(published.some((x) => x.msg.t === "tile")).toBe(false);
 });
 

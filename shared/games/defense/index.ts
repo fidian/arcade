@@ -265,7 +265,7 @@ function impact(s: DefenseState, e: Enemy) {
     if (!citiesLeft(s) && !s.spare) gameOver(s);
 }
 
-function startWave(s: DefenseState) {
+export function startWave(s: DefenseState) {
     s.ph = Ph.Intro;
     s.pt = 0;
     s.ammo = BASE_X.map(() => AMMO);

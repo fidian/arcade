@@ -345,7 +345,7 @@ function resetActors(s: MazeState) {
     s.pop = null;
 }
 
-function startLevel(s: MazeState) {
+export function startLevel(s: MazeState) {
     s.maze = (s.level - 1) % MAZES.length;
     const m = MAZES[s.maze]!;
     s.dots = m.dots.slice();

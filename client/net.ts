@@ -50,6 +50,7 @@ export class Net {
         return serverTime - this.offset;
     }
 
+    private build: string | undefined;
     private drops: number[] = [];
     /** Count this protocol drop; returns how many happened in the last minute. */
     private protoDrops(now: number): number {
@@ -96,7 +97,16 @@ export class Net {
                 this.offset = best.off;
                 return;
             }
-            if (msg.t === "welcome") this.offset = msg.now - Date.now();
+            if (msg.t === "welcome") {
+                this.offset = msg.now - Date.now();
+                // The server was updated while this page was open: load the new page (the saved
+                // token or host key rejoins the same seat) rather than run old code against it.
+                if (msg.build && this.build && msg.build !== this.build) {
+                    location.reload();
+                    return;
+                }
+                this.build = msg.build ?? this.build;
+            }
             this.handlers.forEach((h) => h(msg));
         };
         ws.onclose = (e) => {

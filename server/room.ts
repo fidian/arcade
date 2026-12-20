@@ -13,8 +13,11 @@ import {
 } from "../shared/protocol";
 import { randomSeed } from "../shared/rng";
 import type { ArenaGame, ArenaPlayer } from "../shared/types";
-import { limitKey, RateLimiter, type Bucket } from "./validate";
+import { excerpt, limitKey, RateLimiter, type Bucket } from "./validate";
 import { validSoloView } from "./views";
+
+/** Identifies this server run. Pages compare it on reconnect, so after a deploy they reload into the new code. */
+export const BUILD = Date.now().toString(36);
 
 export interface SocketData {
     /** Visitor address (from nginx's X-Real-IP when proxied). */
@@ -45,6 +48,8 @@ interface Player {
     team?: number;
     ws?: WS;
     lastSolo: number;
+    /** Logged a refused view for this player already (log once, not 12 times a second). */
+    badView?: boolean;
 }
 
 export const TICK_MS = 50;
@@ -163,7 +168,7 @@ export class Room {
         ws.subscribe(`${this.code}:all`);
         ws.subscribe(`${this.code}:host`);
         this.send(ws, { t: "hosting", code: this.code, key: this.key });
-        this.send(ws, { t: "welcome", id: "host", token: "", host: true, now: Date.now() });
+        this.send(ws, { t: "welcome", id: "host", token: "", host: true, now: Date.now(), build: BUILD });
         this.sendSnapshot(ws);
         for (const [id, v] of this.lastTiles) this.send(ws, { t: "tile", id, v });
     }
@@ -308,7 +313,7 @@ export class Room {
         ws.subscribe(`${this.code}:all`);
         const a = this.arena;
         if (isNew && a && this.phase === "demo") safe(`[${this.code}] join`, () => a.game.join(a.state, this.arenaPlayer(p!)));
-        this.send(ws, { t: "welcome", id: p.id, token: p.token, host: false, now: Date.now() });
+        this.send(ws, { t: "welcome", id: p.id, token: p.token, host: false, now: Date.now(), build: BUILD });
         this.sendSnapshot(ws);
         this.rosterDirty = true;
     }
@@ -343,18 +348,21 @@ export class Room {
                 const now = Date.now();
                 // Views that carry their course seed must be this round's: the host rebuilds the
                 // course from it, so a made-up seed per update would make the host do needless work.
+                // Practice restarts use the round seed plus up to 999, so those count too.
                 // (A device still on last round's seed just isn't shown until it switches.)
                 const sd = (v as { sd?: unknown }).sd;
-                const thisRound = sd === undefined || sd === this.seed >>> 0;
+                const thisRound = sd === undefined || (typeof sd === "number" && ((sd - this.seed) >>> 0) < 1000);
                 if (thisRound && (this.phase === "demo" || this.phase === "countdown" || this.phase === "playing") && now - p.lastSolo > 60) {
                     p.lastSolo = now;
                     this.lastTiles.set(p.id, v);
                     if (this.hosts.size) this.pub.publish("host", JSON.stringify({ t: "tile", id: p.id, v }));
                 }
-            } else if (!games.some((x) => x.kind === "solo" && validSoloView(x.id, v))) {
-                // Not the view of any solo game: tampered. (A valid view of another solo
-                // game is just a device that hasn't switched games yet.)
-                return false;
+            } else if (!p.badView && !games.some((x) => x.kind === "solo" && validSoloView(x.id, v))) {
+                // Not the view of any solo game. It is never shown to the host, so there is
+                // nothing to protect by dropping the player: a real device can get here through
+                // a game bug or an old page after a deploy. Log it once so the bug can be found.
+                p.badView = true;
+                console.log(`[${this.code}] ignored a view from ${p.id} (${this.gameId ?? "no game"}): ${excerpt(JSON.stringify(v))}`);
             }
         }
         if (this.phase !== "playing" || !p.inRound || p.out || g?.kind !== "solo") return true;

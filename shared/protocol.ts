@@ -77,7 +77,8 @@ export type ClientMsg =
     | ({ t: "host" } & HostCmd);
 
 export type ServerMsg =
-    | { t: "welcome"; id: string; token: string; host: boolean; now: number }
+    /** build: changes on every server restart (deploy); a page from an older build reloads itself. */
+    | { t: "welcome"; id: string; token: string; host: boolean; now: number; build?: string }
     | { t: "pong"; c: number; now: number }
     | { t: "hosting"; code: string; key: string }
     | { t: "needAvatar"; taken: string[] }
