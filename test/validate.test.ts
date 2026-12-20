@@ -83,4 +83,11 @@ test("refused messages are logged safely and briefly", () => {
     expect(excerpt('{"t":"x"}')).toBe('{"t":"x"}');
     expect(excerpt("a\u001b[31mb\u202ec")).toBe("a [31mb c");
     expect(excerpt("y".repeat(500))).toEndWith("… (500 bytes)");
+    // Rejoin tokens and host keys never reach the log, even in a broken message.
+    const hello = excerpt('{"t":"hello","token":"abc123secret","av":{"bg":99}}');
+    expect(hello).not.toContain("abc123secret");
+    expect(hello).toContain('"token":"[redacted]"');
+    expect(excerpt('{"t":"host","cmd":"open","code":"ABCD","key" : "hostkey\\"x"}')).not.toContain("hostkey");
+    expect(excerpt('{"t":"host","key":"cut-off-sec')).not.toContain("cut-off");
+    expect(excerpt('{"t":"hello","token":12345}')).not.toContain("12345");
 });

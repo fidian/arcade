@@ -139,9 +139,12 @@ export function rateCheck(b: Bucket, now = Date.now()): "ok" | "skip" | "flood" 
     return allowMessage(b, now) ? "ok" : "skip";
 }
 
-/** A short, log-safe excerpt of a message the server refused, so the log says what was wrong. */
+/**
+ * A short, log-safe excerpt of a message the server refused, so the log says what was wrong.
+ * Secrets (a player's rejoin token, a host key) are blanked first, even in broken JSON.
+ */
 export function excerpt(raw: string | Buffer): string {
-    const s = String(raw);
+    const s = String(raw).replace(/("(?:token|key)"\s*:\s*)("(?:[^"\\]|\\.)*"?|[^,}\s]*)/g, '$1"[redacted]"');
     const cut = s.slice(0, 160).replace(/[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, " ");
     return `${cut}${s.length > 160 ? `… (${s.length} bytes)` : ""}`;
 }
