@@ -89,6 +89,8 @@ export interface BlobView {
     /** Recent pops/eats: flat [x, y, rosterIdx, ageTicks]. */
     k: number[];
     d: number; // demo
+    /** Preview only: with no viewer, follow the leader up close instead of showing the whole arena. */
+    lead?: 1;
     static?: { ver: number; data: BlobStatic };
     staticData?: BlobStatic;
 }
@@ -521,6 +523,7 @@ export const blob: ArenaGame<BlobState, BlobView> = {
             b: [0, 1200, 1200, 160, 0, 1, 1420, 1310, 60, 1, 2, 980, 1050, 34, 0, 3, 1150, 1460, 22, 0, 4, 1560, 980, 95, 0, 5, 860, 1320, 28, 2],
             k: [],
             d: 0,
+            lead: 1,
             staticData: sd,
         };
     },
@@ -537,11 +540,13 @@ export const blob: ArenaGame<BlobState, BlobView> = {
         }
         blobs.sort((a, b) => a.m - b.m);
         const mine = me ? blobs.find((b) => sd.p[b.i]?.[0] === me) : undefined;
-        // Camera: on me; when out (or no me) follow the leader; preview has no me -> leader.
-        const focus = mine ?? blobs[blobs.length - 1];
+        // Camera: on me; a player who is out follows the leader, and so does the picker preview.
+        // With no viewer (the host's shared screen) show the whole arena.
+        const whole = !me && !v.lead;
+        const focus = whole ? undefined : (mine ?? blobs[blobs.length - 1]);
         const cx = focus ? focus.x : w / 2;
         const cy = focus ? focus.y : w / 2;
-        const vw = mine ? viewWidth(mine.m) : focus ? viewWidth(focus.m) * 1.25 : w;
+        const vw = mine ? viewWidth(mine.m) : focus ? viewWidth(focus.m) * 1.25 : w * 1.02;
         const sc = SIZE / vw;
         const X = (x: number) => (x - cx) * sc + SIZE / 2;
         const Y = (y: number) => (y - cy) * sc + SIZE / 2;

@@ -185,6 +185,28 @@ test("tampered solo views drop the player; real ones reach the host", async () =
     expect(p.room.message(p.ws as any, { t: "solo", score: 0, over: false, v: { ...good, s: "RUDE WORDS" } })).toBe(false);
 });
 
+test("course views reach the host only with this round's seed", async () => {
+    makeLobby();
+    const h = await host();
+    const p = join(h.code);
+    p.room.message(p.ws as any, { t: "hello", av: { bg: 1, fg: 2, pat: 3 } });
+    const room = lobby.get(h.code)!;
+    room.message(h.ws as any, { t: "host", cmd: "select", game: "dash" });
+    room.message(h.ws as any, { t: "host", cmd: "demo" });
+    const { dash } = await import("../shared/games/dash/index");
+    const seed = (room as any).seed >>> 0;
+    const good = JSON.parse(JSON.stringify(dash.view(dash.init(seed))));
+    expect(good.sd).toBe(seed);
+    published.length = 0;
+    expect(room.message(p.ws as any, { t: "solo", score: 0, over: false, v: good })).toBe(true);
+    expect(published.some((x) => x.msg.t === "tile")).toBe(true);
+    published.length = 0;
+    await Bun.sleep(80); // past the per-player relay limit
+    // A made-up seed is a valid view (not tampering), but it isn't relayed.
+    expect(room.message(p.ws as any, { t: "solo", score: 0, over: false, v: { ...good, sd: (seed + 1) >>> 0 } })).toBe(true);
+    expect(published.some((x) => x.msg.t === "tile")).toBe(false);
+});
+
 test("a locked group refuses new players but lets old ones back", async () => {
     makeLobby();
     const h = await host();

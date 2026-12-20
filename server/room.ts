@@ -341,7 +341,12 @@ export class Room {
         if (v !== undefined) {
             if (g?.kind === "solo" && validSoloView(g.id, v)) {
                 const now = Date.now();
-                if ((this.phase === "demo" || this.phase === "countdown" || this.phase === "playing") && now - p.lastSolo > 60) {
+                // Views that carry their course seed must be this round's: the host rebuilds the
+                // course from it, so a made-up seed per update would make the host do needless work.
+                // (A device still on last round's seed just isn't shown until it switches.)
+                const sd = (v as { sd?: unknown }).sd;
+                const thisRound = sd === undefined || sd === this.seed >>> 0;
+                if (thisRound && (this.phase === "demo" || this.phase === "countdown" || this.phase === "playing") && now - p.lastSolo > 60) {
                     p.lastSolo = now;
                     this.lastTiles.set(p.id, v);
                     if (this.hosts.size) this.pub.publish("host", JSON.stringify({ t: "tile", id: p.id, v }));

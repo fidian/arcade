@@ -2,6 +2,7 @@
 import { play, setMuted, shellSounds, unlockAudio, muted } from "../shared/audio";
 import { cleanAvatar, type Avatar } from "../shared/avatar";
 import { games } from "../shared/games/index";
+import { musicEnabled, playMusic, setMusicEnabled, setMusicTempo, stopMusic } from "../shared/music";
 import { randomSeed } from "../shared/rng";
 import type { SoloGame } from "../shared/types";
 import { InputLayer } from "./input";
@@ -22,6 +23,7 @@ input.enabled = false;
 let game: SoloGame | undefined;
 let state: unknown = null;
 let overShown = false;
+let lastLevel = 1;
 /** The badge picked when joining a group on this device, if any: games draw the player with it. */
 let av: Avatar | undefined;
 try {
@@ -54,6 +56,7 @@ function showPicker() {
     game = undefined;
     state = null;
     input.enabled = false;
+    stopMusic();
     $("pickScreen").hidden = false;
     $("game").hidden = true;
     history.replaceState(null, "", "/solo");
@@ -72,6 +75,8 @@ function start(g: SoloGame) {
     setOverlay("");
     input.enabled = true;
     play(shellSounds, "go");
+    playMusic(g.id, { restart: true });
+    lastLevel = 1;
     history.replaceState(null, "", `/solo#${g.id}`);
 }
 
@@ -91,6 +96,20 @@ $("soundBtn").onclick = () => {
     setMuted(!muted);
     $("soundBtn").textContent = muted ? "🔇" : "🔊";
 };
+// Background music: on unless turned off here (separate from the sound effects button).
+setMusicEnabled(localStorage.getItem("arcade.music") !== "0");
+function showMusic() {
+    $("musicBtn").style.opacity = musicEnabled() ? "" : "0.35";
+    $("musicBtn").title = musicEnabled() ? "Music on (M)" : "Music off (M)";
+}
+function toggleMusic() {
+    unlockAudio();
+    setMusicEnabled(!musicEnabled());
+    localStorage.setItem("arcade.music", musicEnabled() ? "1" : "0");
+    showMusic();
+}
+showMusic();
+$("musicBtn").onclick = toggleMusic;
 $("fsBtn").onclick = () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.().catch(() => {});
@@ -104,6 +123,7 @@ window.addEventListener("keydown", (e) => {
     if (!game || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Escape") showPicker();
     else if (e.key === "r" || e.key === "R") restart();
+    else if (e.key === "m" || e.key === "M") toggleMusic();
     else if (e.key === "Enter" && state && game.over(state)) restart();
 });
 
@@ -125,7 +145,16 @@ function frame(now: number) {
     for (const f of game.fx(state)) play(game.sounds, f.s);
     const score = game.score(state);
     $("score").textContent = String(score);
-    game.render(ctx, game.view(state), { t: now, me: null, tile: false, av });
+    const view = game.view(state);
+    game.render(ctx, view, { t: now, me: null, tile: false, av });
+    // Falling blocks: the music speeds up a little with each level.
+    if (game.id === "blocks") {
+        const lv = Number((view as { lv?: number }).lv) || 1;
+        if (lv !== lastLevel) {
+            lastLevel = lv;
+            setMusicTempo(1 + Math.min(lv - 1, 12) * 0.03);
+        }
+    }
     if (game.over(state) && !overShown) {
         overShown = true;
         const prev = best(game.id);
@@ -133,6 +162,7 @@ function frame(now: number) {
         if (record) localStorage.setItem(bestKey(game.id), String(score));
         $("best").textContent = String(Math.max(prev, score));
         play(shellSounds, record ? "fanfare" : "over");
+        stopMusic();
         setOverlay(
             `<div class="panel ui"><h2>GAME OVER</h2><p class="big">${score}</p><p>${record ? "NEW BEST!" : `Best: ${prev}`}</p>` +
                 `<div class="row2"><button class="big" data-act="again">Play again</button><button class="big alt" data-act="games">Games</button></div></div>`,

@@ -10,6 +10,19 @@ export function setMuted(m: boolean) {
     muted = m;
 }
 
+const unlockHooks: ((ctx: AudioContext) => void)[] = [];
+
+/** The shared AudioContext, once a user gesture has created it (music reuses it). */
+export function audioContext(): AudioContext | null {
+    return ctx;
+}
+
+/** Run fn with the AudioContext as soon as it exists (right away if it already does). */
+export function onAudioUnlock(fn: (ctx: AudioContext) => void) {
+    if (ctx) fn(ctx);
+    else unlockHooks.push(fn);
+}
+
 /** Must be called from a user gesture (tap / key) to unlock audio on phones. */
 export function unlockAudio() {
     if (!ctx) {
@@ -22,6 +35,7 @@ export function unlockAudio() {
         noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const d = noiseBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        for (const fn of unlockHooks.splice(0)) fn(ctx);
     }
     if (ctx.state === "suspended") ctx.resume();
 }

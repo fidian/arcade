@@ -1,6 +1,7 @@
 import { play, shellSounds, unlockAudio } from "../shared/audio";
 import { avatarImg, type Avatar } from "../shared/avatar";
 import { games, getGame } from "../shared/games/index";
+import { musicEnabled, playMusic, setMusicEnabled, stopMusic } from "../shared/music";
 import type { HostCmd, PhaseInfo, PlayerInfo, ResultRow, ServerMsg } from "../shared/protocol";
 import type { ArenaGame, Game } from "../shared/types";
 import { Net } from "./net";
@@ -108,6 +109,7 @@ net.on((msg: ServerMsg) => {
             if (msg.phase === "results") play(shellSounds, "fanfare");
             if (msg.phase !== "results") results = [];
             layout();
+            syncMusic();
             break;
         }
         case "roster":
@@ -156,6 +158,28 @@ $("bReset").onclick = () => {
 };
 $<HTMLSelectElement>("addr").onchange = (e) => cmd({ cmd: "address", host: (e.target as HTMLSelectElement).value });
 
+// Background music plays only here (the projector is the room's speaker), never on phones.
+const musicBtn = document.createElement("button");
+musicBtn.id = "bMusic";
+$("bLock").after(musicBtn);
+setMusicEnabled(localStorage.getItem("arcade.hostMusic") !== "0");
+function showMusic() {
+    musicBtn.innerHTML = `🎵 ${musicEnabled() ? "On" : "Off"} <kbd>M</kbd>`;
+    musicBtn.title = "Background music (M)";
+}
+function syncMusic() {
+    const p = phase.phase;
+    if (p === "demo" || p === "countdown" || p === "playing") playMusic(phase.gameId);
+    else stopMusic();
+}
+musicBtn.onclick = () => {
+    unlockAudio();
+    setMusicEnabled(!musicEnabled());
+    localStorage.setItem("arcade.hostMusic", musicEnabled() ? "1" : "0");
+    showMusic();
+};
+showMusic();
+
 window.addEventListener("pointerdown", () => unlockAudio(), { capture: true });
 window.addEventListener("keydown", (e) => {
     unlockAudio();
@@ -180,6 +204,9 @@ window.addEventListener("keydown", (e) => {
         case "h":
             document.body.classList.toggle("hideTools");
             break;
+        case "m":
+            musicBtn.click();
+            break;
         case "escape":
             closeMenu();
             break;
@@ -191,7 +218,9 @@ function layout() {
     const inGame = p !== "lobby";
     $("lobby").hidden = inGame;
     $("picker").hidden = inGame && !pickerOpen;
-    $("tiles").hidden = !inGame || pickerOpen;
+    const sharedWorld = game?.kind === "arena";
+    $("tiles").hidden = !inGame || pickerOpen || sharedWorld;
+    $("shared").hidden = !inGame || pickerOpen || !sharedWorld;
     $("qrBox").hidden = !inGame;
     $<HTMLButtonElement>("bDemo").disabled = !game || p === "countdown" || p === "playing";
     $<HTMLButtonElement>("bStart").disabled = !game || !(p === "demo" || p === "results");
@@ -347,9 +376,37 @@ function tileGrid(n: number, spotlight: boolean): { size: number; cols: number }
     return best;
 }
 
+/** Arena games: one big view of the shared world, with how many players are still in. */
+let sharedCtx: CanvasRenderingContext2D | null = null;
+let sharedPx = 0;
+let sharedDrawn = -1;
+function syncShared() {
+    if (game?.kind !== "arena" || phase.phase === "lobby") return;
+    const box = $("content").getBoundingClientRect();
+    const bar = $("shared").querySelector<HTMLElement>(".sharedBar")!.getBoundingClientRect().height || 48;
+    const px = Math.max(200, Math.floor(Math.min(box.width - 24, box.height - 24 - bar - 8)));
+    if (px !== sharedPx || !sharedCtx) {
+        sharedCtx = sizeCanvas($<HTMLCanvasElement>("sharedCanvas"), px);
+        sharedPx = px;
+        sharedDrawn = -1;
+    }
+    $("shared").style.width = `${px + 6}px`; // canvas plus its 3px border
+    const inRound = roster.filter((p) => p.inRound);
+    if (live() && inRound.length) {
+        const still = inRound.filter((p) => !p.out).length;
+        $("sharedLabel").textContent = phase.phase === "countdown" ? "GET READY" : `ROUND ${phase.round}`;
+        $("sharedCount").textContent = `${still} / ${inRound.length} still in`;
+    } else {
+        const n = roster.filter((p) => p.connected).length;
+        $("sharedLabel").textContent = phase.phase === "results" ? "RESULTS" : "PRACTICE";
+        $("sharedCount").textContent = `${n} player${n === 1 ? "" : "s"}`;
+    }
+}
+
 function syncTiles() {
+    syncShared();
     const container = $("tiles");
-    const show = phase.phase !== "lobby";
+    const show = phase.phase !== "lobby" && game?.kind !== "arena";
     const list = show
         ? live()
             ? sortedPlayers()
@@ -413,7 +470,7 @@ const avatarOf = (id: string) => roster.find((p) => p.id === id)?.av;
 function frame(now: number) {
     requestAnimationFrame(frame);
     overlay();
-    if ($("tiles").hidden || !game) return;
+    if (($("tiles").hidden && $("shared").hidden) || !game) return;
     if (game.kind === "solo") {
         // Redraw a tile only when that player sent a new view (~12×/s each).
         for (const [id, t] of tiles) {
@@ -427,6 +484,15 @@ function frame(now: number) {
                     t.ctx.fillStyle = "#000";
                     t.ctx.fillRect(0, 0, 1000, 1000);
                 }
+            } catch {}
+        }
+    } else if (arenaView && sharedCtx && !$("shared").hidden) {
+        // The whole shared world, as a spectator (no player's camera); redraw on each update.
+        const ver = arenaVer * 1000 + (layoutVer % 1000);
+        if (ver !== sharedDrawn) {
+            sharedDrawn = ver;
+            try {
+                game.render(sharedCtx, { ...arenaView, staticData: arenaStatic }, { t: now, me: null, tile: false });
             } catch {}
         }
     } else if (arenaView && now - lastArenaDraw >= 45) {

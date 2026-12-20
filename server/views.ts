@@ -113,6 +113,21 @@ const SCHEMAS: Record<string, Schema> = {
         b: arr(int(-100, 1100), 200),
         tb: arr(int(0, 1e8), 3),
     }),
+    dash: obj({
+        sd: int(0, 0xffffffff),
+        x: int(0, 9900000),
+        y: int(-300, 1100),
+        r: int(0, 359),
+        m: int(0, 1),
+        f: bool,
+        a: int(0, 1e6),
+        b: int(0, 99000),
+        s: SCORE,
+        dt: int(0, 600),
+        c: int(0, 99000),
+        tr: arr(int(-300, 1100), 8),
+        e: arr(int(-300, 9900000), 16),
+    }),
 };
 
 function check(s: Schema, v: unknown): boolean {

@@ -357,7 +357,8 @@ body.host {
 
 #host {
     display: grid;
-    grid-template-columns: 340px 1fr;
+    /* The player list is badges and scores only, so it can be narrow. */
+    grid-template-columns: 200px 1fr;
     height: 100vh;
 }
 
@@ -442,8 +443,8 @@ body.host {
 
 #board li {
     display: grid;
-    grid-template-columns: 2.2em 1fr auto auto;
-    gap: 6px;
+    grid-template-columns: 1.6em 1fr auto auto;
+    gap: 4px;
     align-items: center;
     padding: 5px 6px;
     border-radius: 6px;
@@ -476,14 +477,14 @@ body.host {
 
 #board .sc {
     color: var(--muted);
-    min-width: 3em;
+    min-width: 2.2em;
     text-align: right;
 }
 
 #board .tot {
     color: #ffd23f;
     font-weight: bold;
-    min-width: 2.5em;
+    min-width: 1.8em;
     text-align: right;
 }
 
@@ -652,6 +653,36 @@ body.host {
     border-radius: 5px;
     background: #000c;
     color: #fff;
+}
+
+#shared {
+    margin: 0 auto;
+}
+
+#shared .sharedBar {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 4px 4px 8px;
+    font-weight: bold;
+    letter-spacing: 0.08em;
+}
+
+#shared #sharedLabel {
+    color: #ffd23f;
+    font-size: 22px;
+}
+
+#shared #sharedCount {
+    color: #3ee08f;
+    font-size: 30px;
+}
+
+#shared canvas {
+    display: block;
+    border: 3px solid var(--line);
+    border-radius: 8px;
+    background: #000;
 }
 
 #tiles {
