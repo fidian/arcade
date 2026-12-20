@@ -29,6 +29,8 @@ export class InputLayer {
     private heldKeys = new Set<Dir>();
     private pointers = new Map<number, { ox: number; oy: number; ax: number; ay: number; t0: number; moved: boolean; trail: { x: number; y: number; t: number }[] }>();
     private multi = false;
+    /** The pointer that produces "trace" events (the first one down). */
+    private tracing: number | null = null;
     private lastStick = "";
     enabled = true;
 
@@ -53,6 +55,14 @@ export class InputLayer {
 
     private emit(e: Input) {
         if (this.enabled) this.handler(e);
+    }
+
+    private trace(e: PointerEvent, s: 0 | 1 | 2) {
+        const r = this.canvas.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const x = ((e.clientX - r.left) / r.width) * SIZE;
+        const y = ((e.clientY - r.top) / r.height) * SIZE;
+        if (Number.isFinite(x) && Number.isFinite(y)) this.emit({ k: "trace", x, y, s });
     }
 
     private isUi(target: EventTarget | null) {
@@ -157,12 +167,17 @@ export class InputLayer {
             moved: false,
             trail: [{ x: e.clientX, y: e.clientY, t: performance.now() }],
         });
+        if (this.tracing === null) {
+            this.tracing = e.pointerId;
+            this.trace(e, 0);
+        }
     }
 
     private move(e: PointerEvent) {
         const p = this.pointers.get(e.pointerId);
         if (!p) return;
         e.preventDefault();
+        if (this.tracing === e.pointerId) this.trace(e, 1);
         const now = performance.now();
         p.trail.push({ x: e.clientX, y: e.clientY, t: now });
         while (p.trail.length > 2 && now - p.trail[0]!.t > 100) p.trail.shift();
@@ -188,6 +203,10 @@ export class InputLayer {
         const p = this.pointers.get(e.pointerId);
         if (!p) return;
         this.pointers.delete(e.pointerId);
+        if (this.tracing === e.pointerId) {
+            this.trace(e, 2);
+            this.tracing = null;
+        }
         const now = performance.now();
         if (!cancel && !this.multi) {
             const total = Math.hypot(e.clientX - p.ox, e.clientY - p.oy);

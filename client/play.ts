@@ -308,6 +308,7 @@ function sendInput(e: Input) {
     const now = performance.now();
     sendBucket.tokens = Math.min(40, sendBucket.tokens + ((now - sendBucket.at) / 1000) * 40);
     sendBucket.at = now;
+    if (e.k === "trace") return; // solo games only: never sent
     const release = e.k === "dirUp" || (e.k === "stick" && e.m === 0);
     if (sendBucket.tokens < 1 && !release) return;
     sendBucket.tokens = Math.max(0, sendBucket.tokens - 1);

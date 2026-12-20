@@ -511,7 +511,25 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame);
 
+/** Time left until the round ends by itself (shown during the countdown and the round). */
+function roundClock() {
+    const live = phase.phase === "countdown" || phase.phase === "playing";
+    const box = $("roundClock");
+    if (box.hidden === live) box.hidden = !live;
+    if (!live) return;
+    const end = net.toLocal(phase.endsAt);
+    const start = net.toLocal(phase.startAt);
+    // Before GO the clock shows the full round length, so it can be announced in advance.
+    const left = Math.max(0, Math.ceil((end - Math.max(Date.now(), start)) / 1000));
+    const text = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    const t = $("roundClockT");
+    if (t.textContent !== text) t.textContent = text;
+    box.classList.toggle("soon", phase.phase === "playing" && left <= 30);
+    box.classList.toggle("last", phase.phase === "playing" && left <= 10);
+}
+
 function overlay() {
+    roundClock();
     const el = $("bigOverlay");
     let html = "";
     const now = Date.now();

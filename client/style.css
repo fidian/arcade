@@ -411,6 +411,36 @@ body.host {
     border-bottom: 2px solid var(--line);
 }
 
+#roundClock {
+    padding: 8px 12px 10px;
+    text-align: center;
+    border-bottom: 2px solid var(--line);
+}
+
+#roundClock .lbl {
+    color: var(--muted);
+    font-size: 13px;
+    letter-spacing: 0.15em;
+    font-weight: bold;
+}
+
+#roundClock .t {
+    font-size: 52px;
+    font-weight: bold;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+}
+
+#roundClock.soon .t {
+    color: #ffd23f;
+}
+
+#roundClock.last .t {
+    color: #ff4d4d;
+    animation: pop 1s ease-out infinite;
+}
+
 #qrBox .qr {
     background: #fff;
     border-radius: 8px;

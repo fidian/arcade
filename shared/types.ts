@@ -24,6 +24,9 @@ export type Dir = "up" | "down" | "left" | "right";
  * - stick: analog steering. Angle in radians (0 = right, PI/2 = down), magnitude
  *          0..1. From held keys or from dragging relative to where the finger went
  *          down (virtual joystick). m = 0 means released.
+ * - trace: where the first finger / mouse button is, in logical units (may be a little
+ *          outside 0..SIZE). s: 0 pressed (sent at once, unlike tap), 1 moved, 2 released.
+ *          SOLO GAMES ONLY: it never leaves the device (arena games don't get it).
  */
 export type Input =
     | { k: "dir"; d: Dir; src: "key" | "swipe" }
@@ -32,7 +35,8 @@ export type Input =
     | { k: "act" }
     | { k: "act2" }
     | { k: "tap"; x: number; y: number }
-    | { k: "stick"; a: number; m: number };
+    | { k: "stick"; a: number; m: number }
+    | { k: "trace"; x: number; y: number; s: 0 | 1 | 2 };
 
 /** Sound effect request. Name is looked up in the game's `sounds` table. */
 export interface Fx {

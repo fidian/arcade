@@ -6,25 +6,7 @@
 
 import { MAZES } from "../shared/games/maze/index";
 
-type Schema =
-    | { k: "num"; lo: number; hi: number; int?: boolean }
-    | { k: "str"; re: RegExp }
-    | { k: "bool" }
-    | { k: "arr"; of: Schema; max: number }
-    | { k: "obj"; f: Record<string, Schema> }
-    | { k: "null"; of: Schema };
-
-const num = (lo: number, hi: number): Schema => ({ k: "num", lo, hi });
-const int = (lo: number, hi: number): Schema => ({ k: "num", lo, hi, int: true });
-const str = (re: RegExp): Schema => ({ k: "str", re });
-const bool: Schema = { k: "bool" };
-const arr = (of: Schema, max: number): Schema => ({ k: "arr", of, max });
-const obj = (f: Record<string, Schema>): Schema => ({ k: "obj", f });
-const orNull = (of: Schema): Schema => ({ k: "null", of });
-
-const SCORE = int(0, 1e9);
-const MS = num(-1, 1e9);
-const LEVEL = int(0, 9999);
+import { arr, bool, int, LEVEL, matches, MS, num, obj, orNull, SCORE, str, type Schema } from "./schema";
 
 const SCHEMAS: Record<string, Schema> = {
     blocks: obj({
@@ -130,31 +112,10 @@ const SCHEMAS: Record<string, Schema> = {
     }),
 };
 
-function check(s: Schema, v: unknown): boolean {
-    switch (s.k) {
-        case "num":
-            return typeof v === "number" && Number.isFinite(v) && v >= s.lo && v <= s.hi && (!s.int || Number.isInteger(v));
-        case "str":
-            return typeof v === "string" && s.re.test(v);
-        case "bool":
-            return typeof v === "boolean";
-        case "arr":
-            return Array.isArray(v) && v.length <= s.max && v.every((x) => check(s.of, x));
-        case "null":
-            return v === null || check(s.of, v);
-        case "obj": {
-            if (!v || typeof v !== "object" || Array.isArray(v)) return false;
-            const o = v as Record<string, unknown>;
-            const keys = Object.keys(o);
-            return keys.length === Object.keys(s.f).length && keys.every((k) => Object.hasOwn(s.f, k) && check(s.f[k]!, o[k]));
-        }
-    }
-}
-
 /** True when `v` is exactly the shape the solo game `gameId` produces. */
 export function validSoloView(gameId: string, v: unknown): boolean {
     const s = SCHEMAS[gameId];
-    return !!s && check(s, v);
+    return !!s && matches(s, v);
 }
 
 export const soloViewGames = Object.keys(SCHEMAS);
