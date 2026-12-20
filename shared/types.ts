@@ -147,6 +147,15 @@ export interface ArenaGame<S = any, V = any> extends GameBase<V> {
      * with a version number; the server only resends it when the version changes.
      */
     view(state: S): V & { static?: { ver: number; data: unknown } };
+    /**
+     * Optional: send only what changed. When a game has both, the server sends a full view
+     * now and then (round start, anyone joining, every few seconds) and otherwise only
+     * diff(previous view, this view). Clients rebuild the view with patch(previous, d), which
+     * must return exactly the view diff was given. Views here have no `static` or `fx`.
+     * diff returns null when a full view would be simpler; the server then sends it whole.
+     */
+    diff?(prev: V, next: V): unknown | null;
+    patch?(prev: V, d: unknown): V;
 }
 
 export type Game = SoloGame | ArenaGame;

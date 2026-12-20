@@ -244,3 +244,52 @@ test("the whole arcade has a player limit; returning players keep their seat", a
     back.room.message(back.ws as any, { t: "hello", token, av: { bg: 1, fg: 0, pat: 0 } });
     expect(back.ws.sent.some((m) => m.t === "welcome")).toBe(true);
 });
+
+test("arena changes: players joining mid-game stay in step with the server", async () => {
+    const { ArenaSync } = await import("../client/arena");
+    const { getGame } = await import("../shared/games/index");
+    const g = getGame("snake")!;
+    makeLobby();
+    const h = await host();
+    const r = lobby.get(h.code)!;
+    const syncs: { sync: InstanceType<typeof ArenaSync>; ws: ReturnType<typeof fakeWs>; seen: number }[] = [];
+    const addPlayer = (i: number) => {
+        const p = join(h.code, `2.2.3.${i}`);
+        p.room.message(p.ws as any, { t: "hello", av: { bg: i % 12, fg: (i + 1) % 12, pat: 1 } });
+        const sync = new ArenaSync();
+        syncs.push({ sync, ws: p.ws, seen: 0 });
+    };
+    addPlayer(0);
+    r.message(h.ws as any, { t: "host", cmd: "select", game: "snake" });
+    r.message(h.ws as any, { t: "host", cmd: "demo" });
+    let pubSeen = 0;
+    const feed = () => {
+        // Messages sent straight to each socket (its snapshot), then everything published to the group.
+        for (const s of syncs) {
+            for (; s.seen < s.ws.sent.length; s.seen++) {
+                const m = s.ws.sent[s.seen];
+                if (m.t === "arena") s.sync.apply(m, g);
+            }
+        }
+        for (; pubSeen < published.length; pubSeen++) {
+            const { topic, msg } = published[pubSeen]!;
+            if (topic === `${h.code}:all` && msg.t === "arena") for (const s of syncs) if ((s as any).subscribedAt <= pubSeen) s.sync.apply(msg, g);
+        }
+    };
+    (syncs[0] as any).subscribedAt = 0;
+    let changes = 0;
+    for (let t = 0; t < 300; t++) {
+        if (t % 50 === 25) {
+            feed();
+            addPlayer(syncs.length);
+            (syncs[syncs.length - 1] as any).subscribedAt = published.length;
+        }
+        r.tick();
+        const last = published[published.length - 1]!.msg;
+        if (last.t === "arena" && last.d !== undefined) changes++;
+        feed();
+        const server = JSON.parse(JSON.stringify((r as any).arena.last));
+        for (const s of syncs) expect(s.sync.view).toEqual(server);
+    }
+    expect(changes).toBeGreaterThan(250);
+});

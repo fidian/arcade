@@ -86,7 +86,11 @@ export type ServerMsg =
     | ({ t: "phase" } & PhaseInfo)
     | { t: "roster"; players: PlayerInfo[] }
     | ({ t: "join" } & JoinInfo)
-    | { t: "arena"; v: unknown; s?: unknown }
+    /**
+     * Arena view for tick k: whole (v) or as changes (d) from view k-1, for games with
+     * diff/patch. Sounds ride inside v (v.fx) or, with d, as fx.
+     */
+    | { t: "arena"; v?: unknown; d?: unknown; k?: number; s?: unknown; fx?: unknown[] }
     | { t: "tile"; id: string; v: unknown }
     | { t: "results"; rows: ResultRow[] }
     | { t: "kicked" }

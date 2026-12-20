@@ -5,10 +5,15 @@ import type { HostCmd, PhaseInfo, PlayerInfo, ResultRow, ServerMsg } from "../sh
 import type { ArenaGame, Game } from "../shared/types";
 import { Net } from "./net";
 import { sizeCanvas } from "./viewport";
+import { fitText } from "./fit";
+import { ArenaSync } from "./arena";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const net = new Net("host");
+// The site address must stay on one line: "arcade.example.com" wrapping its last letter reads wrong.
+fitText(document.getElementById("urlBig")!, 52, 14);
+fitText(document.getElementById("urlSmall")!, 20, 8);
 
 // The host screen keeps its group across reloads (code + secret key in this browser).
 const HOST_KEY = "arcade.host";
@@ -49,6 +54,7 @@ let dismissedRound = -1;
 
 const soloViews = new Map<string, unknown>();
 let arenaView: any = null;
+const arena = new ArenaSync();
 let arenaStatic: unknown = undefined;
 
 function cmd(c: HostCmd) {
@@ -95,6 +101,7 @@ net.on((msg: ServerMsg) => {
             if (msg.gameId !== prevGame) {
                 arenaView = null;
                 arenaStatic = undefined;
+                arena.reset();
                 soloViews.clear();
             }
             if (msg.phase !== "demo") pickerOpen = false;
@@ -115,11 +122,15 @@ net.on((msg: ServerMsg) => {
             soloViews.set(msg.id, msg.v);
             soloVer.set(msg.id, (soloVer.get(msg.id) ?? 0) + 1);
             break;
-        case "arena":
-            if (msg.s !== undefined) arenaStatic = msg.s;
-            arenaView = msg.v;
-            arenaVer++;
+        case "arena": {
+            const r = arena.apply(msg, game);
+            arenaStatic = arena.staticData;
+            if (r.changed) {
+                arenaView = arena.view;
+                arenaVer++;
+            }
             break;
+        }
     }
 });
 

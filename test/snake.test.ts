@@ -232,3 +232,52 @@ describe("snake arena", () => {
         for (const me of ["p0", "p1", "zz"]) renderAllWays(snake, rv, me);
     });
 });
+
+describe("sending only changes", () => {
+    const strip = (v: any) => {
+        const { static: _s, ...rest } = v;
+        return JSON.parse(JSON.stringify(rest));
+    };
+    const dirs = ["up", "down", "left", "right"] as const;
+
+    test("patch(prev, diff(prev, next)) rebuilds next exactly, through joins, deaths, boosts and leaves", () => {
+        for (const [seed, n, demo] of [[1, 30, true], [2, 6, false], [3, 1, true], [4, 60, true]] as const) {
+            const s = snake.init(seed, testPlayers(n), demo);
+            let prev = strip(snake.view(s));
+            let rng = seed * 7919;
+            const rand = () => ((rng = (rng * 1103515245 + 12345) % 2147483648) / 2147483648);
+            let full = 0;
+            let changes = 0;
+            let fullBytes = 0;
+            let changeBytes = 0;
+            for (let t = 0; t < 1500; t++) {
+                for (const sn of s.snakes) {
+                    const r = rand();
+                    if (r < 0.15) snake.input(s, sn.id, { k: "dir", d: dirs[Math.floor(rand() * 4)]!, src: "key" });
+                    else if (r < 0.17) snake.input(s, sn.id, { k: "act" });
+                }
+                if (t === 400) snake.join(s, testPlayer("late", 5));
+                if (t === 900) snake.leave(s, s.snakes[0]!.id);
+                snake.step(s, 50);
+                snake.fx(s);
+                const next = strip(snake.view(s));
+                const d = snake.diff!(prev, next);
+                fullBytes += JSON.stringify(next).length;
+                if (d === null) full++;
+                else {
+                    changes++;
+                    changeBytes += JSON.stringify(d).length;
+                    // Exactly what a phone does: JSON in, patch the view it has.
+                    expect(snake.patch!(JSON.parse(JSON.stringify(prev)), JSON.parse(JSON.stringify(d)))).toEqual(next);
+                }
+                prev = next;
+            }
+            expect(changes).toBeGreaterThan(1400);
+            if (n >= 30) {
+                // Whole views every tick were ~2.5 KB with 30 players; changes are a small fraction.
+                expect(changeBytes / changes).toBeLessThan((fullBytes / 1500) * 0.2);
+                console.log(`snake ${n} players: whole view ${Math.round(fullBytes / 1500)} B, changes ${Math.round(changeBytes / changes)} B per tick (${full} whole)`);
+            }
+        }
+    });
+});

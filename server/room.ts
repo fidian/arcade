@@ -64,6 +64,8 @@ export function safe(where: string, fn: () => void) {
 }
 const MAX_PLAYERS = 60;
 const COUNTDOWN_MS = 3600;
+/** Games that send changes still send a whole view this often (ticks). */
+const FULL_EVERY = 100;
 
 export interface Publisher {
     publish(topic: string, msg: string): void;
@@ -87,7 +89,16 @@ export class Room {
     lastSeen = Date.now();
     readonly created = Date.now();
 
-    private arena: { game: ArenaGame; state: unknown; staticVer: number; staticData: unknown } | null = null;
+    private arena: {
+        game: ArenaGame;
+        state: unknown;
+        staticVer: number;
+        staticData: unknown;
+        /** Games with diff/patch: the last view sent (whole or as changes), its number, and ticks since a whole one. */
+        last?: unknown;
+        k: number;
+        sinceFull: number;
+    } | null = null;
     private nextId = 1;
     /** Latest solo view per player, so a reconnecting host screen fills in at once. */
     private lastTiles = new Map<string, unknown>();
@@ -307,10 +318,16 @@ export class Room {
         this.send(ws, { t: "phase", ...this.phaseInfo() });
         this.send(ws, { t: "roster", players: this.roster() });
         if (this.phase === "results") this.send(ws, { t: "results", rows: this.results });
-        if (this.arena) {
-            const v = this.arena.game.view(this.arena.state) as { static?: unknown };
+        const a = this.arena;
+        if (a) {
+            // Games sending changes: give exactly the view the next change applies to.
+            if (a.game.diff && a.last !== undefined) {
+                this.send(ws, { t: "arena", v: a.last, k: a.k, s: a.staticData });
+                return;
+            }
+            const v = a.game.view(a.state) as { static?: unknown };
             const { static: _s, ...rest } = v;
-            this.send(ws, { t: "arena", v: rest, s: this.arena.staticData });
+            this.send(ws, { t: "arena", v: rest, s: a.staticData });
         }
     }
 
@@ -494,7 +511,7 @@ export class Room {
         const ids = demo ? [...this.players.values()].filter((p) => p.connected).map((p) => p.id) : this.participants;
         const ps = ids.map((id) => this.arenaPlayer(this.players.get(id)!));
         try {
-            this.arena = { game: g, state: g.init(this.seed, ps, demo), staticVer: -1, staticData: undefined };
+            this.arena = { game: g, state: g.init(this.seed, ps, demo), staticVer: -1, staticData: undefined, k: 0, sinceFull: 0 };
         } catch (err) {
             console.error(`[${this.code}] ${g.id} init failed:`, err);
             this.arena = null;
@@ -583,6 +600,25 @@ export class Room {
         }
     }
 
+    /**
+     * Send a view as changes from the last one when the game can, whole otherwise. A whole
+     * view also goes out every FULL_EVERY ticks, so any client that somehow fell out of step
+     * is back within a few seconds.
+     */
+    private publishChanges(a: NonNullable<Room["arena"]>, view: unknown, s: unknown, fx: unknown[]) {
+        const k = ++a.k;
+        let d: unknown = null;
+        if (a.last !== undefined && a.sinceFull < FULL_EVERY) d = a.game.diff!(a.last, view);
+        a.last = view;
+        if (d === null) {
+            a.sinceFull = 0;
+            this.pub.publish("all", JSON.stringify({ t: "arena", v: fx.length ? { ...(view as object), fx } : view, k, s }));
+        } else {
+            a.sinceFull++;
+            this.pub.publish("all", JSON.stringify({ t: "arena", d, k, s, fx: fx.length ? fx : undefined }));
+        }
+    }
+
     private tickInner() {
         const a = this.arena;
         if (!a) return;
@@ -596,7 +632,8 @@ export class Room {
             s = st.data;
         }
         const fx = a.game.fx(a.state);
-        this.pub.publish("all", JSON.stringify({ t: "arena", v: fx.length ? { ...rest, fx } : rest, s }));
+        if (a.game.diff && a.game.patch) this.publishChanges(a, rest, s, fx);
+        else this.pub.publish("all", JSON.stringify({ t: "arena", v: fx.length ? { ...rest, fx } : rest, s }));
 
         if (this.phase === "playing") {
             this.syncArenaScores();

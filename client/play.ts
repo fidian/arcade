@@ -7,6 +7,7 @@ import type { ArenaGame, Fx, Game, Input, SoloGame } from "../shared/types";
 import { InputLayer } from "./input";
 import { Net } from "./net";
 import { fitSquare } from "./viewport";
+import { ArenaSync } from "./arena";
 
 (window as any).__arcadeStarted = true;
 
@@ -45,6 +46,7 @@ let lastReportOver = false;
 
 // Arena view from the server
 let arenaView: any = null;
+const arena = new ArenaSync();
 let arenaStatic: unknown = undefined;
 
 let lastCount = "";
@@ -230,11 +232,13 @@ net.on((msg: ServerMsg) => {
         case "results":
             results = msg.rows;
             break;
-        case "arena":
-            if (msg.s !== undefined) arenaStatic = msg.s;
-            arenaView = msg.v;
-            if (arenaView?.fx && game) playFx(arenaView.fx as Fx[]);
+        case "arena": {
+            const r = arena.apply(msg, game);
+            arenaStatic = arena.staticData;
+            if (r.changed) arenaView = arena.view;
+            if (r.fx.length && game) playFx(r.fx);
             break;
+        }
     }
 });
 
@@ -254,14 +258,17 @@ function onPhase(p: PhaseInfo) {
         solo = null;
         soloKey = "";
         arenaView = null;
+        arena.reset();
     }
     if (game?.kind !== "arena") {
         arenaView = null;
         arenaStatic = undefined;
+        arena.reset();
     } else if (prev.gameId !== p.gameId || prev.phase === "lobby") {
         // Never draw the previous game's data with the new game's renderer.
         arenaView = null;
         arenaStatic = undefined;
+        arena.reset();
     }
     if (game?.kind === "solo") {
         const key = `${p.phase === "demo" ? "demo" : "round"}:${p.round}:${p.seed}`;

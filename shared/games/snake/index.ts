@@ -299,6 +299,127 @@ export function decodeBody(x: number, y: number, str: string): [number, number][
     return out;
 }
 
+/** Run-length body string from [x, y] cells (head first); the inverse of decodeBody. */
+function encodeCells(cells: [number, number][]): string {
+    let out = "";
+    let prev = "";
+    let run = 0;
+    for (let i = 1; i < cells.length; i++) {
+        const dx = cells[i]![0] - cells[i - 1]![0];
+        const dy = cells[i]![1] - cells[i - 1]![1];
+        const ch = dx === 1 ? "r" : dx === -1 ? "l" : dy === 1 ? "d" : "u";
+        if (ch === prev) run++;
+        else {
+            if (prev) out += prev + (run > 1 ? run : "");
+            prev = ch;
+            run = 1;
+        }
+    }
+    if (prev) out += prev + (run > 1 ? run : "");
+    return out;
+}
+
+/**
+ * Changes between two views. A snake that moved one cell (or only lost its tail) is sent
+ * as m: [index, headX, headY, length, flags, score]; any other change sends the entry whole
+ * in e: [index, entry]. Food is sent as cells added (fa) and eaten (fr), 3 base-36 chars each.
+ */
+export interface SnakePatch {
+    m?: [number, number, number, number, number, number][];
+    e?: [number, SnakeEntry][];
+    fa?: string;
+    fr?: string;
+}
+
+/** Apply a move op to the previous body: maybe a new head, then cut to length. */
+function movedBody(x: number, y: number, prev: [number, number][], len: number): [number, number][] {
+    const h = prev[0]!;
+    const cells = h[0] === x && h[1] === y ? prev : [[x, y] as [number, number], ...prev];
+    return cells.slice(0, len);
+}
+
+/** Walk two sorted food strings: cells only in a (removed) and only in b (added). */
+function foodChanges(a: string, b: string): { fa: string; fr: string } {
+    let i = 0;
+    let j = 0;
+    let fa = "";
+    let fr = "";
+    while (i < a.length || j < b.length) {
+        const x = i < a.length ? a.substr(i, 3) : null;
+        const y = j < b.length ? b.substr(j, 3) : null;
+        if (x !== null && (y === null || x < y)) {
+            fr += x;
+            i += 3;
+        } else if (y !== null && (x === null || y < x)) {
+            fa += y;
+            j += 3;
+        } else {
+            i += 3;
+            j += 3;
+        }
+    }
+    return { fa, fr };
+}
+
+/** Rebuild a sorted food string from the old one plus changes. */
+function applyFood(f: string, fa: string, fr: string): string {
+    const gone = new Set<string>();
+    for (let i = 0; i < fr.length; i += 3) gone.add(fr.substr(i, 3));
+    const cells: string[] = [];
+    for (let i = 0; i < f.length; i += 3) {
+        const c = f.substr(i, 3);
+        if (!gone.has(c)) cells.push(c);
+    }
+    for (let i = 0; i < fa.length; i += 3) cells.push(fa.substr(i, 3));
+    // Fixed-width base-36 sorts the same as the numbers, matching view()'s order.
+    cells.sort();
+    return cells.join("");
+}
+
+function snakeDiff(prev: SnakeView, next: SnakeView): SnakePatch | null {
+    if (prev.w !== next.w || prev.h !== next.h || prev.s.length !== next.s.length) return null;
+    const d: SnakePatch = {};
+    const m: NonNullable<SnakePatch["m"]> = [];
+    const e: NonNullable<SnakePatch["e"]> = [];
+    for (let i = 0; i < next.s.length; i++) {
+        const a = prev.s[i]!;
+        const b = next.s[i]!;
+        if (a.length === b.length && a.every((x, k) => x === b[k])) continue;
+        if (a.length === 6 && b.length === 6 && a[0] === b[0]) {
+            const prevCells = decodeBody(a[1], a[2], a[3]);
+            const len = decodeBody(b[1], b[2], b[3]).length;
+            const rebuilt = movedBody(b[1], b[2], prevCells, len);
+            if (rebuilt.length === len && encodeCells(rebuilt) === b[3] && rebuilt[0]![0] === b[1] && rebuilt[0]![1] === b[2]) {
+                m.push([i, b[1], b[2], len, b[4], b[5]]);
+                continue;
+            }
+        }
+        e.push([i, b]);
+    }
+    if (m.length) d.m = m;
+    if (e.length) d.e = e;
+    if (prev.f !== next.f) {
+        const { fa, fr } = foodChanges(prev.f, next.f);
+        if (fa.length + fr.length > next.f.length) return null;
+        if (fa) d.fa = fa;
+        if (fr) d.fr = fr;
+    }
+    return d;
+}
+
+function snakePatch(prev: SnakeView, d: SnakePatch): SnakeView {
+    const s = prev.s.slice();
+    for (const [i, x, y, len, flags, score] of d.m ?? []) {
+        const a = s[i]!;
+        if (a.length !== 6) throw new Error("move for a snake that isn't alive");
+        const cells = movedBody(x, y, decodeBody(a[1], a[2], a[3]), len);
+        s[i] = [a[0], x, y, encodeCells(cells), flags, score];
+    }
+    for (const [i, entry] of d.e ?? []) s[i] = entry;
+    const f = d.fa || d.fr ? applyFood(prev.f, d.fa ?? "", d.fr ?? "") : prev.f;
+    return { ...prev, s, f };
+}
+
 const sounds: SoundTable = {
     eat: [{ f: 880, to: 1320, d: 0.05, w: "triangle", v: 0.12 }],
     boost: [{ f: 200, to: 600, d: 0.18, w: "sawtooth", v: 0.1 }],
@@ -466,6 +587,10 @@ export const snake: ArenaGame<SnakeState, SnakeView> = {
         const alive = s.snakes.filter((x) => !x.out).length;
         return s.started >= 2 ? alive <= 1 : alive === 0;
     },
+
+    // Only changes go out each tick: a moving snake is its new head, food is cells added/eaten.
+    diff: snakeDiff,
+    patch: (prev, d) => snakePatch(prev, d as SnakePatch),
 
     view(s) {
         const entries: SnakeEntry[] = s.snakes.map((sn, i) => {

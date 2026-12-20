@@ -713,8 +713,13 @@ function renderRunner(ctx: CanvasRenderingContext2D, v: RunnerView, t: number, t
         }
     }
 
-    // Drawables, far to near; the player is drawn at z = 0.
-    type D = { z: number; f: () => void };
+    // Drawables. Painting by distance alone fails for long pods: a pod in a side lane would
+    // cover nearer things in the middle lane. Lanes are separated by vertical planes, and
+    // anything in a lane closer (sideways) to the camera is always in front of anything in a
+    // lane farther out, so paint lane by lane from the camera outward, farthest lane first,
+    // and within a lane from far to near. A pod sorts by its far end so whatever stands on its
+    // roof or in front of it is painted after it.
+    type D = { lane: number; z: number; near: number; f: () => void };
     const list: D[] = [];
     const o = v.o;
     for (let i = 0; i < o.length; i += 4) {
@@ -723,28 +728,29 @@ function renderRunner(ctx: CanvasRenderingContext2D, v: RunnerView, t: number, t
         const z0 = o[i + 2]! / 10;
         const len = o[i + 3]! / 10;
         if (type === POD || type === RAMP_POD) {
-            // draw pods by their nearest visible point so the player sorts correctly when beside one
-            const zKey = z0 + len < 0 ? z0 + len : Math.max(z0, 0.01);
-            list.push({ z: type === RAMP_POD && z0 > 0 ? z0 - RAMP_LEN : zKey, f: () => drawPod(ctx, cam, lane, z0, len, type === RAMP_POD, tile) });
-        } else list.push({ z: z0, f: () => drawBar(ctx, cam, type, lane, z0, t, tile) });
+            const front = type === RAMP_POD ? z0 - RAMP_LEN : z0;
+            list.push({ lane, z: z0 + len, near: Math.max(front, Math.min(0, z0 + len)), f: () => drawPod(ctx, cam, lane, z0, len, type === RAMP_POD, tile) });
+        } else list.push({ lane, z: z0, near: z0, f: () => drawBar(ctx, cam, type, lane, z0, t, tile) });
     }
     const cs = v.c;
     for (let i = 0; i < cs.length; i += 3) {
         const l = cs[i]! / 100;
         const z = cs[i + 1]! / 10;
         const y = cs[i + 2]! / 10;
-        list.push({ z, f: () => drawCoin(ctx, cam, l, z, y, t, tile) });
+        list.push({ lane: Math.round(l), z, near: z, f: () => drawCoin(ctx, cam, l, z, y, t, tile) });
     }
     const ps = v.p;
     for (let i = 0; i < ps.length; i += 3) {
         const type = ps[i]!;
         const l = ps[i + 1]!;
         const z = ps[i + 2]! / 10;
-        list.push({ z, f: () => drawPow(ctx, cam, type, l, z, t, tile) });
+        list.push({ lane: l, z, near: z, f: () => drawPow(ctx, cam, type, l, z, t, tile) });
     }
-    list.push({ z: -0.4, f: () => drawRunner(ctx, cam, v, t, tile, av) }); // body spans z -0.3..0.3
-    list.sort((p, q) => q.z - p.z);
-    for (const it of list) if (it.z < VIEW_AHEAD + 5 && it.z > -CAM_BACK + NEAR) it.f();
+    // The body spans z -0.3..0.3; things at the player's feet ahead of z -0.4 come first.
+    list.push({ lane: Math.round(v.lx), z: -0.4, near: -0.4, f: () => drawRunner(ctx, cam, v, t, tile, av) });
+    const side = (lane: number) => Math.abs(laneX(lane) - cam.x);
+    list.sort((p, q) => side(q.lane) - side(p.lane) || q.z - p.z);
+    for (const it of list) if (it.near < VIEW_AHEAD + 5 && it.z > -CAM_BACK + NEAR) it.f();
 
     // Speed lines when fast
     if (!tile && v.sp > 20 && !crashed) {

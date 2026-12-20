@@ -360,6 +360,41 @@ body.host {
     height: 100vh;
 }
 
+/* Phones and narrow windows: controls and lobby first, the player list below, page scrolls. */
+@media (max-width: 760px) {
+    body.host {
+        overflow: auto;
+        font-size: 16px;
+    }
+
+    #host {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+        min-height: 100%;
+    }
+
+    #main {
+        order: 0;
+        min-height: 100dvh;
+    }
+
+    #side {
+        order: 1;
+        border-right: none;
+        border-top: 2px solid var(--line);
+    }
+
+    #toolbar kbd {
+        display: none;
+    }
+
+    #lobby {
+        padding: 8px 0;
+        gap: 12px;
+    }
+}
+
 #side {
     background: var(--panel);
     border-right: 2px solid var(--line);
@@ -389,10 +424,10 @@ body.host {
 }
 
 #qrBox .url {
+    /* Font size is set by fitText() so the address stays on one line. */
     font-weight: bold;
     font-size: 20px;
     margin-top: 6px;
-    word-break: break-all;
     color: #ffd23f;
 }
 
@@ -519,17 +554,28 @@ body.host {
 
 #lobby {
     display: flex;
-    gap: 40px;
+    flex-wrap: wrap;
+    gap: 20px 40px;
     align-items: center;
     justify-content: center;
     padding: 20px;
 }
 
 #lobby .bigqr {
+    /* Never squeezed by the text beside it; on narrow screens the text wraps below. */
+    flex: none;
     background: #fff;
     padding: 14px;
     border-radius: 14px;
-    width: min(42vh, 30vw);
+    width: max(180px, min(42vh, 30vw));
+    box-sizing: border-box;
+}
+
+#lobby .lobbyText {
+    /* Width comes from the layout, not the text, so fitText() can shrink the address. */
+    flex: 1 1 300px;
+    min-width: 0;
+    max-width: 900px;
 }
 
 #lobby .bigqr svg {
@@ -543,6 +589,7 @@ body.host {
 }
 
 #lobby .bigurl {
+    /* Font size is set by fitText() so the address stays on one line. */
     font-size: clamp(24px, 3.5vw, 52px);
     font-weight: bold;
     color: #ffd23f;
