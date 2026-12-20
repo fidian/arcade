@@ -50,6 +50,9 @@ interface Player {
     lastSolo: number;
     /** Logged a refused view for this player already (log once, not 12 times a second). */
     badView?: boolean;
+    /** Course seed of the last view shown, and when it last changed (see solo()). */
+    viewSeed?: number;
+    viewSeedAt?: number;
 }
 
 export const TICK_MS = 50;
@@ -351,7 +354,16 @@ export class Room {
                 // Practice restarts use the round seed plus up to 999, so those count too.
                 // (A device still on last round's seed just isn't shown until it switches.)
                 const sd = (v as { sd?: unknown }).sd;
-                const thisRound = sd === undefined || (typeof sd === "number" && ((sd - this.seed) >>> 0) < 1000);
+                let thisRound = sd === undefined || (typeof sd === "number" && ((sd - this.seed) >>> 0) < 1000);
+                // A seed may only change every 2 s (a real restart is slower than that), so a
+                // tampered device can't make the host rebuild a long course on every update.
+                if (thisRound && typeof sd === "number" && sd !== p.viewSeed) {
+                    if (p.viewSeedAt !== undefined && now - p.viewSeedAt < 2000) thisRound = false;
+                    else {
+                        p.viewSeed = sd;
+                        p.viewSeedAt = now;
+                    }
+                }
                 if (thisRound && (this.phase === "demo" || this.phase === "countdown" || this.phase === "playing") && now - p.lastSolo > 60) {
                     p.lastSolo = now;
                     this.lastTiles.set(p.id, v);

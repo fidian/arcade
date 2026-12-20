@@ -207,10 +207,18 @@ test("course views reach the host only with this round's seed", async () => {
     expect(published.some((x) => x.msg.t === "tile")).toBe(true);
     published.length = 0;
     await Bun.sleep(80); // past the per-player relay limit
+    // Switching seed again right away is refused (a tampered device thrashing the host's course cache).
+    expect(room.message(p.ws as any, { t: "solo", score: 0, over: false, v: { ...good, sd: (seed + 1) >>> 0 } })).toBe(true);
+    expect(published.some((x) => x.msg.t === "tile")).toBe(false);
+    expect(p.ws.closed).toBeFalsy();
+    const backdate = () => { for (const pl of room.players.values()) pl.viewSeedAt = Date.now() - 5000; };
+    backdate();
+    await Bun.sleep(80);
     // Practice restarts use the round seed plus up to 999: still shown.
     expect(room.message(p.ws as any, { t: "solo", score: 0, over: false, v: { ...good, sd: (seed + 999) >>> 0 } })).toBe(true);
     expect(published.some((x) => x.msg.t === "tile")).toBe(true);
     published.length = 0;
+    backdate();
     await Bun.sleep(80);
     // A made-up seed is a valid view (not tampering), but it isn't relayed.
     expect(room.message(p.ws as any, { t: "solo", score: 0, over: false, v: { ...good, sd: (seed + 5000) >>> 0 } })).toBe(true);
