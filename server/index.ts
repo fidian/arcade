@@ -6,7 +6,7 @@ import { CODE_LENGTH, normalizeCode } from "../shared/protocol";
 import { candidates, joinUrl, pickAddress, qrTerminal } from "./address";
 import { Lobby } from "./lobby";
 import { CLOSE, safe, type SocketData } from "./room";
-import { allowMessage, limitKey, newBucket, parseClientMsg, RateLimiter, Strikes } from "./validate";
+import { allowMessage, excerpt, limitKey, newBucket, parseClientMsg, RateLimiter, rateCheck, Strikes } from "./validate";
 
 // Settings (environment variables):
 //   PORT          port to listen on (default 3000)
@@ -132,13 +132,16 @@ const server = Bun.serve<SocketData>({
         },
         message(ws, raw) {
             safe("ws message", () => {
-                const msg = allowMessage(ws.data.bucket) ? parseClientMsg(raw, ws.data.host) : undefined;
-                const drop = () => {
+                const rate = rateCheck(ws.data.bucket);
+                if (rate === "skip") return; // over the normal rate: ignore, don't punish
+                const msg = rate === "ok" ? parseClientMsg(raw, ws.data.host) : undefined;
+                const drop = (why: string) => {
                     const where = ws.data.room ? `[${ws.data.room.code}] ` : "";
-                    console.log(`${where}dropped ${ws.data.host ? "host" : (ws.data.id ?? "player")} from ${ws.data.ip}: bad or too many messages`);
+                    console.log(`${where}dropped ${ws.data.host ? "host" : (ws.data.id ?? "player")} from ${ws.data.ip}: ${why}`);
                     ws.close(CLOSE.protocol, "protocol error");
                 };
-                if (!msg) return drop();
+                if (rate === "flood") return drop("flooding (over 500 messages a second)");
+                if (!msg) return drop(`bad message: ${excerpt(raw)}`);
                 const room = ws.data.room;
                 if (ws.data.host && !room) {
                     if (msg.t === "host" && msg.cmd === "open") lobby.openHost(ws, msg.code, msg.key).catch((err) => console.error("openHost:", err));
@@ -150,7 +153,7 @@ const server = Bun.serve<SocketData>({
                     if (room.hosts.has(ws)) lobby.close(room, "group closed by host");
                     return;
                 }
-                if (!room.message(ws, msg)) drop();
+                if (!room.message(ws, msg)) drop(`view of no game: ${excerpt(raw)}`);
             });
         },
     },

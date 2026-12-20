@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { allowMessage, cleanInput, MAX_MSG_BYTES, newBucket, parseClientMsg, Strikes } from "../server/validate";
+import { allowMessage, cleanInput, excerpt, MAX_MSG_BYTES, newBucket, parseClientMsg, rateCheck, Strikes } from "../server/validate";
 
 const p = (m: unknown, host = false) => parseClientMsg(JSON.stringify(m), host);
 
@@ -62,4 +62,25 @@ test("strikes block repeated wrong codes", () => {
     expect(s.blocked("1.2.3.4", 10)).toBe(true);
     expect(s.blocked("5.6.7.8", 10)).toBe(false);
     expect(s.blocked("1.2.3.4", 2000)).toBe(false);
+});
+
+test("a player sending too fast is ignored, not disconnected; only a real flood is", () => {
+    // A laptop trackpad dragged hard for a whole minute: 150 messages a second.
+    const b = newBucket(0);
+    const seen = { ok: 0, skip: 0, flood: 0 };
+    for (let i = 0; i < 150 * 60; i++) seen[rateCheck(b, (i * 1000) / 150)]++;
+    expect(seen.flood).toBe(0);
+    expect(seen.skip).toBeGreaterThan(0); // the excess is dropped
+    expect(seen.ok).toBeGreaterThan(100 * 59);
+    // A script blasting 5000 messages in one second is disconnected.
+    const f = newBucket(0);
+    let flooded = false;
+    for (let i = 0; i < 5000; i++) if (rateCheck(f, i / 5) === "flood") flooded = true;
+    expect(flooded).toBe(true);
+});
+
+test("refused messages are logged safely and briefly", () => {
+    expect(excerpt('{"t":"x"}')).toBe('{"t":"x"}');
+    expect(excerpt("a\u001b[31mb\u202ec")).toBe("a [31mb c");
+    expect(excerpt("y".repeat(500))).toEndWith("… (500 bytes)");
 });

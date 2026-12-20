@@ -111,17 +111,39 @@ export function parseClientMsg(raw: string | Buffer, host: boolean): ClientMsg |
     }
 }
 
-/** Messages per second a socket may send on average before it is treated as flooding. */
+/**
+ * Messages per second a socket may send on average. Messages over this are ignored, not
+ * punished: a laptop mouse or trackpad dragged hard can briefly send more than our pages
+ * normally do, and that is a player, not an attacker.
+ */
 const RATE = 100;
 const BURST = 200;
+/** Far beyond anything our pages send (they cap game inputs at ~40/s): only a real flood is disconnected. */
+const FLOOD_RATE = 500;
+const FLOOD_BURST = 1000;
 
 export interface Bucket {
     tokens: number;
     at: number;
+    /** The flood limit; sockets have one, other uses of allowMessage() don't need it. */
+    hard?: { tokens: number; at: number };
 }
 
 export function newBucket(now = Date.now(), burst = BURST): Bucket {
-    return { tokens: burst, at: now };
+    return { tokens: burst, at: now, hard: { tokens: FLOOD_BURST, at: now } };
+}
+
+/** "ok": handle it. "skip": over the normal rate, ignore it quietly. "flood": disconnect. */
+export function rateCheck(b: Bucket, now = Date.now()): "ok" | "skip" | "flood" {
+    if (b.hard && !allowMessage(b.hard, now, FLOOD_RATE, FLOOD_BURST)) return "flood";
+    return allowMessage(b, now) ? "ok" : "skip";
+}
+
+/** A short, log-safe excerpt of a message the server refused, so the log says what was wrong. */
+export function excerpt(raw: string | Buffer): string {
+    const s = String(raw);
+    const cut = s.slice(0, 160).replace(/[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, " ");
+    return `${cut}${s.length > 160 ? `… (${s.length} bytes)` : ""}`;
 }
 
 /** Token bucket. Returns false when the sender is over its rate. */

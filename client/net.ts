@@ -50,6 +50,14 @@ export class Net {
         return serverTime - this.offset;
     }
 
+    private drops: number[] = [];
+    /** Count this protocol drop; returns how many happened in the last minute. */
+    private protoDrops(now: number): number {
+        this.drops = this.drops.filter((t) => now - t < 60_000);
+        this.drops.push(now);
+        return this.drops.length;
+    }
+
     send(msg: ClientMsg) {
         if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
     }
@@ -98,6 +106,12 @@ export class Net {
             // 4001 kicked, 4002 full, 4003 protocol error, 4004 no such group,
             // 4005 replaced by a newer connection, 4006 group locked, 4007 too many new players,
             // 4008 the whole arcade is at capacity (ends; the player tries again later by hand).
+            if (e.code === 4003 && this.protoDrops(Date.now()) <= 3) {
+                // The server refused a message (should never happen with our own pages). Rejoin
+                // quietly: the saved token keeps this player's seat and score. Give up after a few.
+                setTimeout(() => this.connect(), 1500);
+                return;
+            }
             if (e.code === 4007) {
                 // Too many new players from this network at once: try again shortly.
                 setTimeout(() => this.connect(), 2500 + Math.random() * 2000);

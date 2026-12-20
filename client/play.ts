@@ -194,7 +194,7 @@ net.onEnd((c) => {
             4008: "The arcade is at capacity right now. Wait a few minutes, then reload to try again.",
         };
         $("endMsg").textContent =
-            why[c] ?? "Your connection was dropped because this device sent something the server didn't expect. Reload the page to try again.";
+            why[c] ?? "This device lost its connection to the group. Reload the page to rejoin; your seat and score are kept.";
         show("endScreen");
     }
 });
@@ -298,13 +298,29 @@ function soloActive(now: number) {
     return false;
 }
 
+/**
+ * Arena inputs go to the server: at most ~40 a second. A mouse or trackpad dragged hard on a
+ * laptop reports far more moves than a phone, and the extra swipes add nothing to steering.
+ * Releases always go, so nothing stays "held" on the server.
+ */
+const sendBucket = { tokens: 40, at: 0 };
+function sendInput(e: Input) {
+    const now = performance.now();
+    sendBucket.tokens = Math.min(40, sendBucket.tokens + ((now - sendBucket.at) / 1000) * 40);
+    sendBucket.at = now;
+    const release = e.k === "dirUp" || (e.k === "stick" && e.m === 0);
+    if (sendBucket.tokens < 1 && !release) return;
+    sendBucket.tokens = Math.max(0, sendBucket.tokens - 1);
+    net.send({ t: "in", e });
+}
+
 input.onInput((e: Input) => {
     if (!game) return;
     const now = Date.now();
     if (game.kind === "solo") {
         if (soloActive(now) && !(game as SoloGame).over(solo)) (game as SoloGame).input(solo, e);
     } else if (phase.phase === "demo" || (phase.phase === "playing" && participating())) {
-        net.send({ t: "in", e });
+        sendInput(e);
     }
 });
 
