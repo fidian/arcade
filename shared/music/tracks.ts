@@ -13,6 +13,15 @@
 // The small helpers below turn a list of chord roots / tones into accompaniment patterns.
 // Each helper makes HALF a bar (8 steps) and `halves` adds the bar lines.
 import type { Track } from "../music";
+import { track as blastTrack } from "../games/blast/music";
+import { track as desertTrack } from "../games/desert/music";
+import { track as flapTrack } from "../games/flap/music";
+import { track as fleetTrack } from "../games/fleet/music";
+import { track as gardenTrack } from "../games/garden/music";
+import { track as keysTrack } from "../games/keys/music";
+import { track as racerTrack } from "../games/racer/music";
+import { track as raidTrack } from "../games/raid/music";
+import { track as sliceTrack } from "../games/slice/music";
 
 /** Same note one octave up: "A2" -> "A3". */
 const up = (n: string) => n.replace(/\d$/, (d) => String(Number(d) + 1));
@@ -466,4 +475,13 @@ export const tracks: Record<string, Track> = {
             ],
         };
     })(),
+    flap: flapTrack,
+    desert: desertTrack,
+    slice: sliceTrack,
+    keys: keysTrack,
+    blast: blastTrack,
+    racer: racerTrack,
+    fleet: fleetTrack,
+    garden: gardenTrack,
+    raid: raidTrack,
 };

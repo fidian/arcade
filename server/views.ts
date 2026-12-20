@@ -6,6 +6,10 @@
 
 import { MAZES } from "../shared/games/maze/index";
 
+import { schema as desertSchema } from "./schemas/desert";
+import { schema as flapSchema } from "./schemas/flap";
+import { schema as keysSchema } from "./schemas/keys";
+import { schema as sliceSchema } from "./schemas/slice";
 import { arr, bool, int, LEVEL, matches, MS, num, obj, orNull, SCORE, str, type Schema } from "./schema";
 
 const SCHEMAS: Record<string, Schema> = {
@@ -110,6 +114,10 @@ const SCHEMAS: Record<string, Schema> = {
         tr: arr(int(-300, 1100), 8),
         e: arr(int(-300, 9900000), 16),
     }),
+    flap: flapSchema,
+    desert: desertSchema,
+    slice: sliceSchema,
+    keys: keysSchema,
 };
 
 /** True when `v` is exactly the shape the solo game `gameId` produces. */
