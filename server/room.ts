@@ -63,7 +63,8 @@ export function safe(where: string, fn: () => void) {
     }
 }
 const MAX_PLAYERS = 60;
-const COUNTDOWN_MS = 3600;
+/** 3, 2, 1: one second each, then GO. */
+const COUNTDOWN_MS = 3000;
 /** Games that send changes still send a whole view this often (ticks). */
 const FULL_EVERY = 100;
 

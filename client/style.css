@@ -182,7 +182,8 @@ button.big {
     font-weight: bold;
     color: #fff;
     text-shadow: 0 0 30px var(--accent), 6px 6px 0 #ff4fa3;
-    animation: pop 1s ease-out infinite;
+    /* Once per number: each number is a new element, so it pops again by itself. */
+    animation: pop 1s ease-out both;
 }
 
 #overlay .count.go {
@@ -727,7 +728,8 @@ body.host {
     font-weight: bold;
     color: #fff;
     text-shadow: 0 0 40px var(--accent), 10px 10px 0 #ff4fa3;
-    animation: pop 1s ease-out infinite;
+    /* Once per number: each number is a new element, so it pops again by itself. */
+    animation: pop 1s ease-out both;
 }
 
 #bigOverlay .count.go {
