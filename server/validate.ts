@@ -1,5 +1,4 @@
 import { cleanAvatar } from "../shared/avatar";
-import { getGame } from "../shared/games/index";
 import type { ClientMsg, HostCmd } from "../shared/protocol";
 import { SIZE, type Dir, type Input } from "../shared/types";
 
@@ -43,7 +42,9 @@ export function cleanInput(e: unknown): Input | undefined {
 function cleanHostCmd(o: Record<string, unknown>): HostCmd | undefined {
     switch (o.cmd) {
         case "select":
-            return keys(o, ["t", "cmd", "game"]) && isStr(o.game, 32) && getGame(o.game) ? { cmd: "select", game: o.game } : undefined;
+            // An unknown game id is well-formed (a page newer than the server can send one);
+            // the room ignores it rather than the host being dropped.
+            return keys(o, ["t", "cmd", "game"]) && isStr(o.game, 32) ? { cmd: "select", game: o.game } : undefined;
         case "demo":
         case "countdown":
         case "end":

@@ -106,6 +106,10 @@ test("groups are isolated: each only publishes to its own topics", async () => {
     for (const r of lobby.rooms.values()) r.flushRoster();
     expect(published.length).toBeGreaterThan(0);
     expect(published.every((p) => p.topic.startsWith(`${h1.code}:`))).toBe(true);
+    // Picking a game this server doesn't know (a newer page) is ignored; the host stays.
+    lobby.get(h1.code)!.message(h1.ws as any, { t: "host", cmd: "select", game: "not-a-game" });
+    expect(h1.ws.closed).toBeFalsy();
+    expect(lobby.get(h1.code)!.gameId).toBe("snake");
     // A host socket of group 2 cannot command group 1.
     lobby.get(h1.code)!.message(h2.ws as any, { t: "host", cmd: "end" });
     expect(lobby.get(h1.code)!.phase).toBe("demo");

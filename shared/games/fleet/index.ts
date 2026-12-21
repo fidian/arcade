@@ -713,7 +713,7 @@ export const fleet: ArenaGame<FleetState, FleetView> = {
     id: "fleet",
     label: "Co-op alien fleet shooter",
     kind: "arena",
-    badge: "CO-OP",
+    badge: "SOLO/CO-OP",
     timeLimitSec: 150,
     help: "Move: ← → or drag · auto-fire · Space / tap = extra shot · Shift / flick up = shield bubble",
     sounds,

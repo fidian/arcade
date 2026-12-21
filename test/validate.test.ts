@@ -41,7 +41,8 @@ test("rejects tampered or malformed messages", () => {
         expect(p(m)).toBeUndefined();
     }
     expect(p({ t: "hello", av: { bg: 1, fg: 2, pat: 1 } }, true)).toBeUndefined(); // player message from a host
-    expect(p({ t: "host", cmd: "select", game: "not-a-game" }, true)).toBeUndefined();
+    // An unknown game is well-formed (a page newer than the server); the room ignores it.
+    expect(p({ t: "host", cmd: "select", game: "not-a-game" }, true)).toEqual({ t: "host", cmd: "select", game: "not-a-game" });
     expect(p({ t: "host", cmd: "team", id: "p1", team: 2 }, true)).toBeUndefined();
     expect(p({ t: "host", cmd: "rename", id: "p1", name: "x" }, true)).toBeUndefined();
     expect(parseClientMsg("{not json", false)).toBeUndefined();
