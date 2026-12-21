@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { garden, DEFS, WAVES, type GardenState, type GardenView } from "../shared/games/garden/index";
+import { gardenArena as garden, DEFS, WAVES, type GardenState, type GardenView } from "../shared/games/garden/index";
 import { track } from "../shared/games/garden/music";
 import { compileTrack, trackSeconds } from "../shared/music";
 import type { Input } from "../shared/types";
@@ -452,4 +452,27 @@ describe("garden", () => {
         expect(track.ch.length).toBeLessThanOrEqual(4);
         for (const ch of track.ch) expect(ch.vol ?? 0).toBeLessThanOrEqual(0.2);
     });
+});
+
+test("solo garden: one player plays a whole game; every view passes the server's check", async () => {
+    const { garden: solo } = await import("../shared/games/garden/index");
+    const { validSoloView } = await import("../server/views");
+    const s = solo.init(777);
+    const tapCell = (r: number, c: number) => solo.input(s, { k: "tap", x: 90 + c * 100 + 50, y: 76 + r * (788 / 5) + 40 });
+    const card = (i: number) => solo.input(s, { k: "tap", x: 14 + i * 245 + 100, y: 874 + 50 });
+    let t = 0;
+    let plays = 0;
+    while (!solo.over(s) && t < 200_000) {
+        if (t % 1000 === 0) {
+            // Generators in column 0, poppers in 1..3, row by row.
+            const k = (t / 1000) % 10;
+            if (k < 5) { card(1); tapCell(k, 0); } else { card(0); tapCell(k - 5, 1 + (plays++ % 3)); }
+        }
+        solo.step(s, 50);
+        t += 50;
+        if (t % 250 === 0) expect(validSoloView("garden", JSON.parse(JSON.stringify(solo.view(s))))).toBe(true);
+    }
+    expect(solo.over(s)).toBe(true);
+    expect(solo.score(s)).toBeGreaterThan(0);
+    expect(validSoloView("garden", solo.preview())).toBe(true);
 });

@@ -1028,6 +1028,7 @@ export const racer: ArenaGame<RacerState, RacerView> = {
     id: "racer",
     label: "Kart racer",
     kind: "arena",
+    badge: "SOLO/MULTI",
     timeLimitSec: 180,
     help: "Steer: drag / ←→ · ↓ brakes · Tap or Space = use item · 3 laps!",
     sounds,

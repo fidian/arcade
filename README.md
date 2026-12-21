@@ -28,14 +28,15 @@ each player's badge colors and pattern on their character, pieces or cards.
 - **Solo** (each player on their own device, same seed for everyone): falling blocks,
   maze chase, lane runner, sliding merge, memory, missile defense, rhythm runner,
   flapping through crystal spires, desert jump-and-duck runner, fruit slicing, and
-  tap-the-tiles (each hit plays the next note of a public-domain melody).
+  tap-the-tiles (each hit plays the next note of a public-domain melody), and garden
+  lane defense (everyone defends their own garden from the same waves of pests).
 - **Solo / multi:** frog crossing. Everyone shares the same road and river and races
   to their own pockets; frogs pass through each other.
 - **Multiplayer arenas** (run on the server): snake, blob, light trails, territory,
   sumo, a grid bomb arena, a top-down kart race, and a vector space battle whose space
   grows with the number of players.
 - **Everyone against the computer (CO-OP):** an alien fleet with a cannon per player,
-  a garden defended from waves of pests, and a boss raid (revive downed teammates).
+  and a boss raid (revive downed teammates).
 - **Teams:** capture the flag, a lane battle (MOBA style; teams are split evenly at
   random each round), and co-op tower defense.
 

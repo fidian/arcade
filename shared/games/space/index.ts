@@ -878,6 +878,7 @@ export const space: ArenaGame<SpaceState, SpaceView> = {
     id: "space",
     label: "Vector space duel",
     kind: "arena",
+    badge: "SOLO/MULTI",
     timeLimitSec: 150,
     help: "Up = thrust, Left/Right = turn (or drag: short = aim, far = fly) · Space/tap = fire · Shift/2 fingers = hyperspace",
     sounds,

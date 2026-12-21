@@ -7,7 +7,7 @@ import type { Avatar } from "../../avatar";
 import { AVATAR_COLORS } from "../../avatar";
 import { Rng } from "../../rng";
 import { badgeAccent, badgeColor, badgeFill, toBadge, type Badge } from "../badge";
-import type { ArenaGame, ArenaPlayer, Input, SoundTable } from "../../types";
+import type { ArenaGame, ArenaPlayer, Input, SoloGame, SoundTable } from "../../types";
 
 // ------------------------------------------------------------------ layout (logical px)
 const C = 9; // columns
@@ -389,7 +389,7 @@ function gardenPatch(prev: GardenView, d: Diff): GardenView {
 }
 
 // ------------------------------------------------------------------ game
-export const garden: ArenaGame<GardenState, GardenView> = {
+export const gardenArena: ArenaGame<GardenState, GardenView> = {
     id: "garden",
     label: "Co-op garden lane defense",
     kind: "arena",
@@ -678,7 +678,7 @@ export const garden: ArenaGame<GardenState, GardenView> = {
         }
         const counts = new Map<string, number>();
         for (const d of s.grid) if (d) counts.set(d.owner, (counts.get(d.owner) ?? 0) + 1);
-        const sc = garden.scores(s);
+        const sc = gardenArena.scores(s);
         const P = s.ps.map((p) => {
             let cd = 0;
             for (let t = 0; t < DEFS.length; t++) cd = cd * 10 + clamp(Math.ceil(((p.cd[t] ?? 0) / DEFS[t]!.cd) * 9), 0, 9);
@@ -730,7 +730,7 @@ export const garden: ArenaGame<GardenState, GardenView> = {
             [1, 6, 5],
             [9, 10, 6],
         ];
-        const s = garden.init(
+        const s = gardenArena.init(
             4242,
             badges.map(([bg, fg, pat], i) => ({ id: `p${i}`, name: "", color: AVATAR_COLORS[bg]!, av: { bg, fg, pat } })),
             false,
@@ -774,7 +774,7 @@ export const garden: ArenaGame<GardenState, GardenView> = {
         for (const [r, x] of [[0, 3.1], [0, 4.4], [1, 2.6], [3, 2.0], [3, 3.5], [4, 2.8]] as const) s.peas.push({ row: r, x, owner: "p0" });
         s.bursts.push({ x: 0.5, row: 3, k: 2, t: s.time - 200 });
         s.bursts.push({ x: 6.2, row: 2, k: 0, t: s.time - 150 });
-        const v = garden.view(s);
+        const v = gardenArena.view(s);
         const { static: st, ...rest } = v;
         return { ...rest, staticData: st!.data as GardenStatic };
     },
@@ -1298,3 +1298,50 @@ function drawPest(ctx: CanvasRenderingContext2D, ty: number, eat: boolean, under
         if (!tile) circle(ctx, x - 10 * s, y - 20 * s + bob, 6 * s, "rgba(255,255,255,0.35)");
     }
 }
+
+// ------------------------------------------------------------------ solo game
+// What the picker offers: every player defends their own garden on their own device.
+// Everyone gets the same seed, so the same waves, and the best garden wins. It is the
+// arena game above with a single player, "me"; the badge comes from the device when drawing.
+
+const ME = "me";
+/** The view a solo garden sends: the arena view without its static roster. */
+export type GardenSoloView = Omit<GardenView, "staticData" | "fx">;
+
+function soloView(v: GardenView & { static?: unknown }): GardenSoloView {
+    const { static: _s, staticData: _d, fx: _f, ...rest } = v;
+    return rest;
+}
+
+export const garden: SoloGame<GardenState, GardenSoloView> = {
+    id: "garden",
+    label: "Garden lane defense",
+    kind: "solo",
+    timeLimitSec: 180,
+    help: "Tap a card, then tap a cell to plant · Keys: arrows move, Space plants, Shift changes card",
+    sounds,
+
+    init(seed) {
+        const av = { bg: 10, fg: 11, pat: 0 };
+        return gardenArena.init(seed, [{ id: ME, name: "", color: AVATAR_COLORS[av.bg]!, av }], false);
+    },
+    input: (s, ev) => gardenArena.input(s, ME, ev),
+    step: (s, dt) => gardenArena.step(s, dt),
+    fx: (s) => gardenArena.fx(s),
+    score: (s) => gardenArena.scores(s)[ME] ?? 0,
+    over: (s) => gardenArena.over(s),
+    view: (s) => soloView(gardenArena.view(s)),
+
+    preview() {
+        // The co-op picture, with every plant and the cursor as one player's.
+        const v = gardenArena.preview();
+        let g = "";
+        for (let i = 0; i < v.g.length; i += 2) g += v.g[i] + (v.g[i] === "." ? "." : "0");
+        return { ...soloView(v), g, P: v.P.slice(0, 1) };
+    },
+
+    render(ctx, v, opts) {
+        const view: GardenView = { ...v, staticData: { n: [[ME, opts.av ? toBadge(opts.av) : [10, 11, 0]]] } };
+        gardenArena.render(ctx, view, { ...opts, me: ME });
+    },
+};

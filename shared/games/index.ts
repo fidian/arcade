@@ -27,7 +27,7 @@ import { racer } from "./racer/index";
 import { raid } from "./raid/index";
 import { slice } from "./slice/index";
 
-export const games: Game[] = [blocks, maze, runner, merge, memory, defense, dash, flap, desert, slice, keys, hopper, snake, blob, trails, territory, sumo, blast, racer, space, ctf, moba, tower, fleet, garden, raid];
+export const games: Game[] = [blocks, maze, runner, merge, memory, defense, dash, flap, desert, slice, keys, garden, hopper, snake, blob, trails, territory, sumo, blast, racer, space, ctf, moba, tower, fleet, raid];
 
 export function getGame(id: string): Game | undefined {
     return games.find((g) => g.id === id);
